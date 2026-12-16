@@ -284,6 +284,94 @@ def check_dependency_supply_chain() -> tuple[str, str]:
     )
 
 
+def check_pure_ai_mock() -> tuple[str, str]:
+    """Exercise the real Pure-AI CLI path against a local OpenAI-compatible mock."""
+    from scripts.mock_llm_server import MockLLMServer
+
+    artifact_dir = ROOT / "artifacts" / "functional-pure-ai"
+    work_dir = ROOT / "artifacts" / "functional-pure-ai-cwd"
+    config_path = ROOT / "artifacts" / "functional-pure-ai-config.json"
+    for path in (artifact_dir, work_dir):
+        if path.exists():
+            shutil.rmtree(path)
+        path.mkdir(parents=True, exist_ok=True)
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+
+    with MockLLMServer(str(SQL_FIXTURE)) as server:
+        config = {
+            "ai": {
+                "provider": "openai",
+                "model": "mock-model",
+                "api_key": "test-key",
+                "base_url": server.base_url,
+                "enabled": True,
+                "request_timeout": 30,
+                "modules": {
+                    "pure_ai": {"provider": "openai", "model": "mock-model"}
+                },
+            },
+            "scan": {"max_workers": 1, "cache_enabled": False, "incremental": False},
+        }
+        config_path.write_text(json.dumps(config, indent=2), encoding="utf-8")
+        env = {
+            "PYTHONPATH": str(ROOT) + os.pathsep + os.environ.get("PYTHONPATH", ""),
+            "HOS_LS_CONFIG_PATH": str(config_path),
+            "HOS_LS_AI_API_KEY": "test-key",
+            "OPENAI_API_KEY": "",
+            "ANTHROPIC_API_KEY": "",
+            "DEEPSEEK_API_KEY": "",
+            "DEEPINFRA_API_KEY": "",
+            "ALIYUN_API_KEY": "",
+        }
+        proc = _run(
+            [
+                "-m", "src.cli.main", "scan", str(SQL_FIXTURE), "--pure-ai",
+                "--skip-data-update", "--harness", "--harness-dir", str(artifact_dir),
+            ],
+            cwd=work_dir,
+            env=env,
+            timeout=180,
+        )
+        out = _combined(proc)
+        assert proc.returncode == 0, f"pure-ai mock scan exit {proc.returncode}: {out[-1800:]}"
+        requests = list(server.state.requests)
+        agents = sorted({r["agent"] for r in requests if r.get("agent")})
+        expected_agents = {"agent_0", "agent_1", "agent_2", "agent_3"}
+        assert expected_agents <= set(agents), f"Pure-AI agents did not all call LLM: {agents}"
+        assert "unknown" not in agents, f"mock server saw unknown prompt(s): {agents}"
+        assert all(r["path"].endswith("/chat/completions") for r in requests), requests
+        run_dirs = sorted(p for p in artifact_dir.iterdir() if p.is_dir())
+        assert run_dirs, f"no pure-ai harness run directory under {artifact_dir}"
+        result_path = run_dirs[-1] / "result.json"
+        assert result_path.exists(), f"missing pure-ai result.json: {result_path}"
+        result = json.loads(result_path.read_text(encoding="utf-8"))
+        findings = result.get("findings", [])
+        ai_findings = [
+            f for f in findings if (f.get("metadata") or {}).get("source") == "ai_analysis"
+        ]
+        assert ai_findings, f"no ai_analysis finding in pure-ai result: {findings}"
+        return (
+            f"Pure-AI CLI pipeline succeeded against local OpenAI-compatible mock: "
+            f"agents={agents}, requests={len(requests)}, ai_findings={len(ai_findings)}, "
+            f"status={ai_findings[0].get('status')}",
+            _clip(json.dumps({
+                "mock_requests": requests,
+                "run_id": run_dirs[-1].name,
+                "findings": [
+                    {
+                        "rule_id": f.get("rule_id"),
+                        "rule_name": f.get("rule_name"),
+                        "severity": f.get("severity"),
+                        "status": f.get("status"),
+                        "source": (f.get("metadata") or {}).get("source"),
+                    }
+                    for f in findings
+                ],
+                "cli_tail": out.splitlines()[-12:],
+            }, ensure_ascii=False, indent=2)),
+        )
+
+
 def check_quality_guards() -> tuple[str, str]:
     claims = _run(["scripts/check_product_claims.py"])
     assert claims.returncode == 0, _combined(claims)[-1000:]
@@ -299,6 +387,7 @@ CHECKS: List[tuple[str, str, str, Callable[[], tuple[str, str]]]] = [
     ("report_generation", "HTML report generation", "Reporting", check_report_generation),
     ("harness", "Harness run / inspect / resume", "Harness", check_harness),
     ("mcp", "MCP stdio / security_scan / inspect", "MCP", check_mcp),
+    ("pure_ai_mock", "Pure-AI CLI pipeline (mock LLM)", "Pure AI", check_pure_ai_mock),
     ("dependency", "Dependency supply-chain checks", "Dependency analyzer", check_dependency_supply_chain),
     ("guards", "Product claims + release guards", "Governance", check_quality_guards),
 ]
@@ -330,6 +419,9 @@ def _write_markdown(report: Dict[str, Any], path: Path) -> None:
     lines = [
         "# HOS-LS 全功能模块实际测试报告",
         "",
+        "> 复现：`python scripts/functional_smoke.py`；演示视频由 `scripts/record_functional_demo.py` "
+        "从本报告渲染 HTML 台账并录制（`artifacts/video/hos-ls-full-functional-tests.webm`）。",
+        "",
         f"- 生成时间：{report['generated_at']}",
         f"- 版本：{report['version']}",
         f"- Git：{report['git_commit']}",
@@ -356,14 +448,15 @@ def _write_markdown(report: Dict[str, Any], path: Path) -> None:
             f"- 总计 {full['tests']}，通过 {full['passed']}，跳过 {full['skipped']}，失败 {full['failed']}",
             f"- 耗时 {full['time']} 秒；来源 `{full['source']}`", "",
         ]
-    lines += [
-        "## 覆盖边界（如实说明）", "",
-        "- AI 在线模型调用未在无 API Key 环境下执行；本地规则/静态扫描、Harness、MCP 均实际执行。",
-        "- CodeQL/半官方外部二进制与真实远程 SSH/串口设备未在本次环境执行（缺少对应工具链/设备）。",
-        "- 全量 pytest 中 28 项跳过原因是仓库既有可选模块缺失或硬件测试，不是本次功能检查失败。",
-        "",
-    ]
-    path.write_text("\n".join(lines), encoding="utf-8")
+    skipped_checks = [c for c in report["checks"] if c["status"] == "skipped"]
+    if skipped_checks:
+        lines += ["## 跳过项", ""]
+        lines += [f"- `{c['id']}`：{c['detail']}" for c in skipped_checks]
+        lines.append("")
+    path.write_text(
+        "\n".join(line.rstrip() for line in "\n".join(lines).splitlines()) + "\n",
+        encoding="utf-8",
+    )
 
 
 def main() -> int:
@@ -383,6 +476,12 @@ def main() -> int:
             ["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT), text=True,
             capture_output=True, timeout=10,
         ).stdout.strip() or "unknown"
+        dirty = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=no"], cwd=str(ROOT),
+            text=True, capture_output=True, timeout=10,
+        ).stdout.strip()
+        if dirty:
+            commit += "-dirty"
     except Exception:
         commit = "unknown"
 
