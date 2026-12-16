@@ -23,6 +23,15 @@ def test_scan_help_exposes_pure_ai_but_not_legacy_ai() -> None:
     assert "\n  --ai " not in result.output
 
 
+def test_scan_help_exposes_opt_in_harness_mode() -> None:
+    result = CliRunner().invoke(cli, ["scan", "--help"])
+
+    assert result.exit_code == 0, result.output
+    assert "--harness" in result.output
+    assert "--harness-dir" in result.output
+    assert "默认保持原扫描路径" in result.output
+
+
 def test_scan_arguments_configure_pure_ai_runtime() -> None:
     config = Config.model_validate(
         {

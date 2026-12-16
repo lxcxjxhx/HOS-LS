@@ -69,8 +69,9 @@ bench-tmp/
 # RULEDROID 自动生成的 semgrep 规则（scripts/gen_semgrep_rules.py 可再生成）
 envs/semgrep-rules/auto/
 
-# HOS-LS indexes
+# HOS-LS indexes and optional harness run artifacts
 .hos-ls/indexes/
+.hos-ls/harness/
 
 # CodeGraph pre-index (token-saving code intelligence)
 .codegraph/
