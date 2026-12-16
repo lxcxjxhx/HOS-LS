@@ -24,6 +24,15 @@
 
 ---
 
+## 🎯 适合谁
+
+- **目标客户**：正在用 AI 编程、同时被 SAST 告警噪声和 AI 扫描成本拖住的 20–200 人研发团队，或 1–5 人安全/平台团队。
+- **典型场景**：代码进入 Git/CI，主力语言为 Python / JS / TS / Java；希望先让静态规则和 CodeQL 定案，再把 AI token 花在语义盲区上。
+- **当前边界**：优先做 CLI/CI 结果与设计伙伴试点，不替代完整企业级 SAST 平台；暂不承诺固定误报率或对所有仓库固定省 80% 成本。
+- 完整的目标画像、试点方法与指标口径见 [产品化推进方案](docs/productization-plan.md)。
+
+---
+
 ## ✨ 核心亮点
 
 <table align="center" style="width:100%; border-collapse:separate; border-spacing:8px; background:transparent;">
@@ -58,7 +67,7 @@
     <td style="border:1px solid #30363d; border-radius:12px; background:#0d1117; padding:16px; text-align:center;">
       <div style="font-size:28px;">💰</div>
       <b>成本可控</b>
-      <p style="color:#8b949e; font-size:13px; margin:6px 0 0;">分层扫描 + 早停 + 响应缓存，实测约 1/5 理论费用；内置预估命令</p>
+      <p style="color:#8b949e; font-size:13px; margin:6px 0 0;">分层扫描 + 早停 + 响应缓存，一次账单记录约为标价预估的 1/5（非普遍保证）；内置预估命令</p>
     </td>
   </tr>
 </table>
@@ -124,8 +133,8 @@ ai:
 # Pure-AI 模式（7-Agent 深度分析，推荐）
 hos-ls scan . --pure-ai
 
-# 指定配置文件（cascade 等优化门）
-hos-ls -c hos-ls-opt.yaml scan . --pure-ai
+# 使用 hos-ls.yaml（先在顶层显式开启 sast_prefilter，见下方 Cascade）
+hos-ls -c hos-ls.yaml scan . --pure-ai
 
 # 生成 HTML 报告
 hos-ls scan . --pure-ai --format html --output report.html
@@ -141,7 +150,7 @@ hos-ls scan . --pure-ai --test 10
 hos-ls estimate ./src --provider deepseek --model deepseek-v4-flash
 ```
 
-> 已按实测校准（10+50 样本双侧均值 70,807 token/文件，误差 ±6%）；实际扣费受缓存命中折扣影响，通常约为预估的 **1/5**。
+> 已按实测校准（10+50 样本双侧均值 70,807 token/文件，误差 ±6%）。2026-08-16 的一次项目账单记录中，按缓存未命中标价预估 ¥25.4，实际扣费 ¥5.02，约为 **1/5**；该比例受缓存命中影响，属于特定样本观测，不是普遍保证。
 
 ---
 
@@ -165,13 +174,13 @@ hos-ls estimate ./src --provider deepseek --model deepseek-v4-flash
 
 ## 🏭 三级 SAST → AI Cascade（OPT-SASTR）
 
-`hos-ls-opt.yaml` 默认开启的深度前置过滤流水线，把「规则召回 → 深度分析 → AI 兜底」做成闭环：
+深度前置过滤流水线，把「静态快扫 → CodeQL 深扫 → AI 盲区兜底」做成闭环。`sast_prefilter.enabled` 默认是 `false`，需在 `hos-ls.yaml` **顶层**加入以下配置后生效（仓库不提供单独的 `hos-ls-opt.yaml`）：
 
 ```yaml
 sast_prefilter:
   enabled: true
   mode: cascade        # cascade / hard-first / skip / evidence-only / off
-  skip_ai_if_no_hits: false
+  skip_ai_if_no_hits: false   # 零静态命中的文件仍进入 AI，避免丢盲区
   inject_evidence: true
   backends: ["codeql", "semgrep", "bandit"]
   codeql_pack_dir: "envs/codeql-packs"
@@ -180,11 +189,12 @@ sast_prefilter:
 
 | 层 | 引擎 | 作用 | 成本 |
 |:---:|------|------|------|
-| S1 | Semgrep / Bandit | 全仓快扫，召回候选 | 免费 |
-| S2 | **CodeQL** | 全仓建库 + 安全套件深扫，命中 → **硬检出**（免 AI） | 免费 |
-| S3 | AI 7-Agent | 候选验证 + 静态盲区兜底 | 仅此层计费 |
+| S1 | Semgrep / Bandit | 全仓快扫，召回候选 | 本地执行 |
+| S2 | **CodeQL** | 全仓建库 + 安全套件深扫；命中文件过确定性污点门后成为**硬检出**（免 AI） | 本地执行 |
+| 门控 | InputTracer | 可控性解释不足的 CodeQL 命中降级回 AI 验证 | 本地执行 |
+| S3 | AI 7-Agent | 候选验证 + 静态盲区兜底 | 仅此层计 AI token |
 
-> **实测**（仓库级，9 对 RepoPairBench 样本）：CodeQL 对 **5 个目标文件硬命中**（path-injection / url-redirection 等），其中 `d873de7f`、`ee76e0c9` 是函数级 AI 与 DREA 均漏检的盲区样本——**硬检出与 AI 检出互补**。
+> **小样本观察**（仓库级，9 对 RepoPairBench 样本）：CodeQL 对 **5 个目标文件硬命中**（path-injection / url-redirection 等），其中 `d873de7f`、`ee76e0c9` 是函数级 AI 与 DREA 均漏检的盲区样本——仅作**硬检出与 AI 检出互补**的早期信号。
 
 环境工具链（独立于系统环境，可维护、可重建）：
 
@@ -217,9 +227,9 @@ HOS-LS 的验证闭环 **不依赖 LLM 自评**，而是由确定性执行器完
 
 ---
 
-## 📊 实测结果（RepoPairBench，Python 漏洞-修复对）
+## 📊 小样本实测结果（RepoPairBench 子集，50 对）
 
-> 评测集：DREA 自建 RepoPairBench（100 对，2021–2025 CVE，48 CWE 类别）。模型：deepseek-v4-flash。口径与样本 ID 全部公开可追溯。
+> **口径**：小样本 50 对（50 个漏洞版本 + 50 个修复后版本），RepoPairBench 子集，函数级、单轮，模型 deepseek-v4-flash。确认率 21/50=42%，patched 误报 14/50=28%，高危识别 27/50=54%，Pair-Correct 13/50=26%。仅代表该子集，不是全量基准或生产 SLA；逐样本原始结果与账单尚待归档到可复现证据包。
 
 <table align="center" style="width:100%; border-collapse:separate; border-spacing:8px; background:transparent;">
   <tr>
@@ -259,7 +269,7 @@ HOS-LS 的验证闭环 **不依赖 LLM 自评**，而是由确定性执行器完
 | AEGIS | PrimeVul 435 对 | 28.0%（122/435） | C/C++ + V3.1，评测集/模型不同 |
 | VulAgent | PrimeVul 435 对 | 26.6% | 百分比口径 |
 
-**结论**：同设定（函数级）下对齐 DREA 基线上界；真实优势在**确定性证据链**（DREA 自曝 26–55% 真阳性为 Lucky Hits）、**误报率**（28% vs 裸 LLM 90%）与**同数据同 API 可比性**。不笼统声称"全面更高"——口径透明是本项目默认能力。
+**结论**：同设定（函数级）下对齐 DREA 基线上界；可展示的差异是**确定性证据链**（DREA 自曝 26–55% 真阳性为 Lucky Hits）、小样本误报（该子集 28%，n=50；10 样本对照中裸 LLM 为 90%）与**同数据同 API 可比性**。这些都是有限样本观测，不笼统声称"全面更高"——口径透明是本项目默认能力。
 
 ---
 
@@ -285,10 +295,10 @@ python hosls-eval/opt_eval.py ledger <results.json> <tag>            # 追加台
 
 ## ⚙️ 配置参考
 
-配置文件：`hos-ls.yaml`（基线）/ `hos-ls-opt.yaml`（优化门，默认 cascade）/ `hos-ls-opt-m4.yaml`（AST 证据变体）/ `hos-ls-opt-sast.yaml`（cascade 同构变体）。通过 `-c` 选择：
+配置文件：`hos-ls.yaml`（基线；级联需按上方 Cascade 一节在顶层显式开启 `sast_prefilter`）。通过 `-c` 选择：
 
 ```yaml
-# hos-ls-opt.yaml（节选）
+# hos-ls.yaml（节选）
 ai:
   provider: deepseek
   model: deepseek-v4-flash
@@ -322,7 +332,7 @@ scan:
       <code>hos-ls scan . --pure-ai</code><br/><span style="color:#8b949e; font-size:12px;">纯 AI 深度分析</span>
     </td>
     <td style="border:1px solid #30363d; border-radius:10px; background:#0d1117; padding:10px; width:50%;">
-      <code>hos-ls -c hos-ls-opt.yaml scan .</code><br/><span style="color:#8b949e; font-size:12px;">带 cascade 优化门</span>
+      <code>hos-ls -c hos-ls.yaml scan . --pure-ai</code><br/><span style="color:#8b949e; font-size:12px;">先在配置中开启 cascade</span>
     </td>
   </tr>
   <tr>
@@ -376,8 +386,8 @@ Pure-AI 模式是轻量级纯 AI 深度语义解析模式，无需 Neo4j / FAISS
 
 1. 分层扫描：静态层召回 + Search Agent Top-K 限制 AI 分析范围；
 2. `hos-ls estimate` 扫前预估（按缓存未命中价 = 费用上界）；
-3. 响应缓存（diskcache）+ DeepSeek 缓存命中折扣，实际扣费约为预估 1/5；
-4. cascade 模式下 CodeQL 硬检出文件 0 AI token。
+3. 响应缓存（diskcache）+ DeepSeek 缓存命中折扣，一次项目账单记录中实际扣费约为标价预估的 1/5（特定样本，非普遍保证）；
+4. cascade 模式下 CodeQL 硬检出文件不调用 AI（0 AI token；静态工具耗时仍存在）。
 
 </details>
 
