@@ -40,6 +40,25 @@ def test_harness_resume_requires_harness_flag() -> None:
     assert "--harness-resume requires --harness" in result.output
 
 
+def test_harness_help_exposes_read_only_commands() -> None:
+    result = CliRunner().invoke(cli, ["harness", "--help"])
+
+    assert result.exit_code == 0, result.output
+    assert "tools" in result.output
+    assert "inspect" in result.output
+
+
+def test_harness_tools_outputs_json_contract() -> None:
+    import json
+
+    result = CliRunner().invoke(cli, ["harness", "tools"])
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["tools"][0]["name"] == "security_scan"
+    assert payload["tools"][0]["input_schema"]["required"] == ["target"]
+
+
 def test_scan_arguments_configure_pure_ai_runtime() -> None:
     config = Config.model_validate(
         {

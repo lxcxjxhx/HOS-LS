@@ -23,6 +23,28 @@ from uuid import uuid4
 
 SCHEMA_VERSION = "1"
 DEFAULT_ARTIFACT_ROOT = Path(".hos-ls") / "harness"
+_SECURITY_SCAN_DESCRIPTION = "Run the existing HOS-LS scanner against a local target."
+
+
+def _security_scan_schema() -> Dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": {"target": {"type": "string"}},
+        "required": ["target"],
+        "additionalProperties": False,
+    }
+
+
+def builtin_tool_specs() -> Tuple[Dict[str, Any], ...]:
+    """Return fresh JSON-Schema-like contracts for built-in harness tools."""
+
+    return (
+        {
+            "name": "security_scan",
+            "description": _SECURITY_SCAN_DESCRIPTION,
+            "input_schema": _security_scan_schema(),
+        },
+    )
 
 
 class HarnessArtifactError(RuntimeError):
@@ -327,6 +349,32 @@ def replay_run(artifact_dir: Any) -> HarnessState:
     )
 
 
+def inspect_run(artifact_dir: Any) -> Dict[str, Any]:
+    """Read-only, JSON-serializable view of replay state plus manifest."""
+
+    run_dir = Path(artifact_dir)
+    state = replay_run(run_dir)
+    manifest = None
+    manifest_path = run_dir / "manifest.json"
+    if manifest_path.is_file():
+        manifest = dict(_read_json_object(manifest_path, "manifest.json"))
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "run_id": state.run_id,
+        "status": state.status,
+        "target": state.target,
+        "tools": list(state.tools),
+        "events_count": state.events_count,
+        "attempt": state.attempt,
+        "summary": dict(state.summary),
+        "error": dict(state.error) if state.error else None,
+        "created_at": state.created_at,
+        "result_file": state.result_file,
+        "artifact_dir": str(run_dir),
+        "manifest": manifest,
+    }
+
+
 def _summarize_scan(result: Any) -> Dict[str, Any]:
     findings = list(getattr(result, "findings", None) or [])
     by_severity: Dict[str, int] = {}
@@ -427,17 +475,21 @@ class HarnessRunner:
         registry.register(
             ToolSpec(
                 name="security_scan",
-                description="Run the existing HOS-LS scanner against a local target.",
-                input_schema={
-                    "type": "object",
-                    "properties": {"target": {"type": "string"}},
-                    "required": ["target"],
-                    "additionalProperties": False,
-                },
+                description=_SECURITY_SCAN_DESCRIPTION,
+                input_schema=_security_scan_schema(),
                 handler=security_scan,
             )
         )
         return registry
+
+    def inspect(self, run_id: str) -> Dict[str, Any]:
+        """Read-only inspection of one run under this runner's artifact root."""
+
+        _validate_run_id(run_id)
+        run_dir = self.artifact_root / run_id
+        if not run_dir.is_dir():
+            raise FileNotFoundError(f"harness run does not exist: {run_dir}")
+        return inspect_run(run_dir)
 
     def _manifest_for_resume(
         self,

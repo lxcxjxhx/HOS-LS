@@ -239,9 +239,13 @@ hos-ls scan . --pure-ai --harness
 
 # 恢复失败或中断的运行（完成态会幂等返回，不重新扫描）
 hos-ls scan . --pure-ai --harness --harness-resume <run_id>
+
+# 只读机器接口（纯 JSON，不启动扫描）
+hos-ls harness tools
+hos-ls harness inspect <run_id>
 ```
 
-- 编程入口：`from src.harness import HarnessRunner, replay_run`；支持 `run_scan` / `replay_run` / `resume_scan`。
+- 编程入口：`from src.harness import HarnessRunner, builtin_tool_specs, inspect_run, replay_run`。
 - 恢复语义：completed 校验哈希后只读返回；failed/interrupted 追加新 attempt 重试；结果已落盘但缺完成事件时直接收尾。
 - 当前只包装现有 `security_scan` 工具，不改变检测逻辑；暂不支持 fork/压缩，分层工具与外部协议见 [Harness 模式说明](docs/harness-mode.md)。
 

@@ -10,6 +10,8 @@ from .core import (
     StoredScanResult,
     ToolRegistry,
     ToolSpec,
+    builtin_tool_specs,
+    inspect_run,
     replay_run,
 )
 
@@ -23,5 +25,7 @@ __all__ = [
     "StoredScanResult",
     "ToolRegistry",
     "ToolSpec",
+    "builtin_tool_specs",
+    "inspect_run",
     "replay_run",
 ]

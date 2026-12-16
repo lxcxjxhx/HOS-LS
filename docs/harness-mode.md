@@ -1,7 +1,7 @@
-# HOS-LS Harness 模式（可选架构，H1–H2）
+# HOS-LS Harness 模式（可选架构，H1–H2b）
 
-> 更新：2026-12-16。状态：H1（可选模式/工具契约/事件日志）与 H2（事件回放/安全恢复）已实现。
-> 默认 `hos-ls scan` 路径不变，`--harness` 才进入本模式。
+> 更新：2026-12-16。状态：H1（可选模式/工具契约/事件日志）、H2（事件回放/安全恢复）与
+> H2b（只读工具清单/运行检查接口）已实现。默认 `hos-ls scan` 路径不变，`--harness` 才进入本模式。
 
 ## 1. 为什么加 Harness 模式
 
@@ -29,11 +29,26 @@ hos-ls scan . --pure-ai --harness --harness-dir .hos-ls/harness
 
 # 恢复指定运行（RUN_ID 来自输出或 manifest；目标路径以运行记录为准）
 hos-ls scan . --pure-ai --harness --harness-resume <run_id>
+
+# 只读接口（输出纯 JSON，不启动扫描）
+hos-ls harness tools
+hos-ls harness inspect <run_id> [--harness-dir .hos-ls/harness]
 ```
 
 `--harness` 与原有 `-c`、`--pure-ai`、`--output` 等参数兼容；未加 `--harness` 时不创建
 Harness 工件，仍走原代码路径。`--harness-resume` 必须与 `--harness` 同时使用。
 `--output` 仍按原逻辑生成报告。
+
+### H2b：只读外部接口
+
+- `hos-ls harness tools` 输出工具契约 JSON（`schema_version` + `tools` 列表，含每个工具的
+  `name` / `description` / `input_schema`），当前即 `security_scan`。
+- `hos-ls harness inspect RUN_ID` 输出只读运行快照（`run_id` / `status` / `target` / `tools` /
+  `events_count` / `attempt` / `summary` / `error` / `manifest` 等），不写事件、不跑扫描。
+- 对应 Python API：`builtin_tool_specs()`、`inspect_run(artifact_dir)` 与
+  `HarnessRunner.inspect(run_id)`；缺失运行抛 `FileNotFoundError`，非法 `run_id` 抛 `ValueError`，
+  损坏事件/工件抛 `HarnessArtifactError`。
+- 这两个入口只做发现与查看，不提供执行任意工具的能力；执行仍走 `scan --harness` 的受控路径。
 
 ## 3. 单次运行产出
 
@@ -80,7 +95,7 @@ manifest 只记录 run id、目标路径、工具名和扫描摘要等最小信�
 ## 4. 编程入口
 
 ```python
-from src.harness import HarnessRunner, replay_run
+from src.harness import HarnessRunner, builtin_tool_specs, replay_run
 from src.core.config import ConfigManager
 
 config = ConfigManager.load()
@@ -89,6 +104,8 @@ run = runner.run_scan(".", config)
 print(run.run_id, run.artifact_dir, run.manifest["summary"])
 
 state = replay_run(run.artifact_dir)                  # 纯回放，不执行扫描
+info = runner.inspect(run.run_id)                     # 只读 JSON 视图（含 manifest）
+specs = builtin_tool_specs()                          # 工具契约
 resumed = runner.resume_scan(run.run_id, config)      # 完成态幂等；失败/中断态安全重试
 ```
 
@@ -102,11 +119,11 @@ resumed = runner.resume_scan(run.run_id, config)      # 完成态幂等；失败
 
 | 能力维度 | DSH 的产品化做法 | HOS-LS H1–H2 实现 | 当前不做 / 后续节点 |
 | --- | --- | --- | --- |
-| 入口模式 | 默认、headless、SDK、ACP 等多 profile | `scan` 默认模式保留；`--harness` 可选模式与 `--harness-resume` | 后续评估独立 headless/SDK 入口 |
-| 工具契约 | 工具注册 + JSON 输入 schema + 执行日志 | `ToolRegistry` + `ToolSpec`（`security_scan` 的 JSON schema） | 当前仅 1 个内置工具，无外部工具注册协议 |
-| 会话记录 | 仅追加、事件溯源，可派生/回放/恢复 | `events.jsonl` 仅追加、带递增 seq；`replay_run` 可回放；`resume_scan` 安全恢复 | 暂不支持 fork/compaction |
-| 产物管理 | 会话持久化、投影、查询 | 每 run 独立目录 + manifest 摘要 + sha256 校验/恢复前校验 | 暂无保留期/清理策略与 SQLite 查询 |
-| 编程入口 | `ctx.agents.create()/resume()` | `run_scan()`、`resume_scan()`、`replay_run()` | 暂无 JSON-RPC/SDK server |
+| 入口模式 | 默认、headless、SDK、ACP 等多 profile | `scan` 默认模式保留；`--harness` / `--harness-resume`；只读 `harness tools` / `inspect` | 后续评估独立 headless/SDK/JSON-RPC 入口 |
+| 工具契约 | 工具注册 + JSON 输入 schema + 执行日志 | `ToolRegistry` + `ToolSpec`；`builtin_tool_specs()` / `harness tools` 导出契约 | 当前仅 1 个内置工具，无外部工具注册协议 |
+| 会话记录 | 仅追加、事件溯源，可派生/回放/恢复 | `events.jsonl` 仅追加、带递增 seq；`replay_run` 可回放；`resume_scan` 安全恢复；`inspect` 只读查看 | 暂不支持 fork/compaction |
+| 产物管理 | 会话持久化、投影、查询 | 每 run 独立目录 + manifest 摘要 + sha256 校验/恢复前校验；只读 JSON 检查 | 暂无保留期/清理策略与 SQLite 查询 |
+| 编程入口 | `ctx.agents.create()/resume()` | `run_scan()`、`resume_scan()`、`replay_run()`、`inspect_run()` | 暂无 JSON-RPC/SDK server |
 | 扩展机制 | 插件组合包与 hooks | 工具注册类与可注入 scanner | H3 再评估插件/策略钩子，不先造空扩展点 |
 | 权限边界 | 工具执行前的批准/沙箱策略 | 只运行本地扫描器，不新增任意命令执行能力 | H3 若接入外部工具再补策略与人工确认 |
 
@@ -114,9 +131,9 @@ resumed = runner.resume_scan(run.run_id, config)      # 完成态幂等；失败
 
 - **H2（已完成）**：`replay_run`、`resume_scan`、CLI `--harness-resume`；覆盖完成态幂等、
   失败/中断重试、`result_pending_completion` 收尾、哈希篡改拒绝与事件序号校验。
-- **H2b（分层工具）**：按扫描阶段拆出静态/报告等独立工具，并保持每个工具的幂等键与失败
-  隔离；先验证真实使用场景，再扩大工具数量。
-- **H3（外部 Harness 接入）**：提供 machine-readable 单次运行输出/CLI 协议或 MCP 工具包装，
-  让 DeepSeek Harness 等调用方以 `security_scan` 工具调用 HOS-LS；同时补执行策略与确认边界。
+- **H2b（已完成）**：只读机器接口 `harness tools` / `harness inspect` 与
+  `builtin_tool_specs()` / `inspect_run()`；不执行工具、不修改工件。
+- **H3（分层工具与外部接入）**：按扫描阶段拆出静态/报告等独立工具，并保持每个工具的幂等键
+  与失败隔离；评估 MCP/SDK 工具包装与执行策略、人工确认边界；先验证真实使用场景再扩大工具数。
 - **H4（发布与评测）**：为 Harness 模式补独立评测与版本说明；无样本与账单证据前，不新增
   效率/准确率承诺。

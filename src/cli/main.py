@@ -123,7 +123,9 @@ def cli(ctx: click.Context, config: Optional[str], verbose: bool, quiet: bool, d
 # `scan` 必须在 Click 解析子命令前注册；在 group callback 内注册会导致
 # `hos-ls scan ...` 于参数解析阶段被误判为未知命令。
 from src.cli.commands.scan_cmd import scan as _scan_command  # noqa: E402
+from src.cli.commands.harness_cmd import harness as _harness_command  # noqa: E402
 cli.add_command(_scan_command)
+cli.add_command(_harness_command)
 
 
 # ---------------------------------------------------------------------------
