@@ -8,7 +8,7 @@
 
 <div style="margin: 8px 0;">
 
-<img src="https://img.shields.io/badge/Version-v0.3.9.1-blue?style=for-the-badge" />
+<img src="https://img.shields.io/badge/Version-v0.3.10.0-blue?style=for-the-badge" />
 <img src="https://img.shields.io/badge/Focus-AI%20Security%20Scanning-red?style=for-the-badge" />
 <img src="https://img.shields.io/badge/Type-Hybrid%20SAST%2BLLM-purple?style=for-the-badge" />
 <img src="https://img.shields.io/badge/Language-Python%203.8%2B-green?style=for-the-badge" />
