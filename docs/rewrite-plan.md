@@ -1,6 +1,6 @@
 # R00F00SP01：HOS-LS Go Harness-first 重写计划
 
-> 更新：2026-12-16。状态：P0 调研/规划、P1 Go 骨架/严格配置与 CI、P2 静态扫描/内置规则/报告、P3a–P3c Harness/工具/外部 SAST/AI/provider、独立 verifier 与工作流/baseline、P4 MCP stdio/Skill 包、P5a 候选构建/功能 smoke、P5b 依赖供应链扫描与外部 SAST 工作流接入已实现；P5c 演示视频与 P6 legacy 切换/正式发布待推进。
+> 更新：2026-12-16。状态：P0 调研/规划、P1 Go 骨架/严格配置与 CI、P2 静态扫描/内置规则/报告、P3a–P3c Harness/工具/外部 SAST/AI/provider、独立 verifier 与工作流/baseline、P4 MCP stdio/Skill 包、P5a 候选构建/功能 smoke、P5b 依赖供应链扫描与外部 SAST 工作流接入、P5c 数据驱动演示视频已实现；P6 legacy 切换/正式发布待推进。
 > 节点标识：`R00F00SP01`。原 Python 版本 `0.3.16 / R00F03SP16` 保留为 legacy 基线；本文件不改变既有指标与成本口径。
 
 ## 1. 重写目标
@@ -101,7 +101,7 @@ docs/rewrite-plan.md docs/rewrite-research.md docs/parity-matrix.md docs/adr/000
 | P4 | MCP stdio（官方 Go SDK v1.3.1，Go 1.23 兼容）、`security_scan`/`audit_review`/只读 `harness_inspect`、闭合 schema、allowed roots、内置 `security-audit` Skill 包 | MCP 工具列表/调用/越界拒绝/额外参数拒绝/只读 inspect/真实 stdio JSON-RPC smoke | 不发布 tag |
 | P5a | 跨平台候选构建（linux/darwin/windows x amd64/arm64）、checksums、Go 功能 smoke（CLI/静态/报告/Harness/audit/mock AI/baseline/skills/MCP） | 6 平台交叉编译成功；smoke 9/9；`go-release.yml` workflow_dispatch 仅上传候选工件 | 不创建 tag/release |
 | P5b | parity 收口：`requirements.txt`/`package.json` 依赖供应链检查（typosquat/弃用/未锁定）；外部 SAST 并入 `audit --sast`（Semgrep/Bandit/CodeQL，`not_run`/`tool_error` 不伪装）；coverage 记录 sast 状态 | 依赖正反例/忽略 node_modules/行号；audit fake SAST 合并与 `not_run` 测试；功能 smoke 10/10 | 不发布 tag |
-| P5c | 数据驱动演示视频（消费真实 smoke 报告，无硬编码）；parity 矩阵最终复核 | 视频与报告一致；剩余 `keep` 项验收完成 | parity 未过不建正式 tag |
+| P5c | 数据驱动演示视频（消费真实 smoke 报告，无硬编码）；parity 矩阵最终复核 | 已实现：`scripts/record_go_functional_demo.py` 从 `artifacts/go-functional-report.json` 动态渲染 dashboard/poster 并录制 webm；本轮 10/10 checks 实跑 | parity 未过不建正式 tag |
 | P6 | 建立 legacy 冻结分支；删除 main 上旧 Python 源码/测试/旧发布脚本；切换 README/Docker/release/claims 守卫；正式发布 | 全量功能 smoke + parity 验收 + release metadata | Go 首个正式版本；历史 tag/release 不改写 |
 
 每个节点独立分支/PR；Conventional Commits；DCO `-s`；合并后删除分支。Go 门禁：`gofmt -l` 无输出、`go vet ./...`、`go test ./...`、Linux `go test -race ./...`；新增依赖需锁版本并说明原因。

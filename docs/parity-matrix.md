@@ -38,7 +38,8 @@
   - AI provider/独立 verifier/baseline/diff-review/unit-review：`internal/provider`、`internal/audit` 测试与 CLI mock provider 测试；`audit --ai` 证据/行号/片段/预算/失败降级。
   - Harness 事件/工件/哈希/inspect/resume/tools：`internal/harness` 测试 + CLI 黑盒。
   - MCP stdio 与 Skill 包：`internal/mcp` in-memory + 真实二进制 stdio smoke；`internal/skills` 解析与加载边界测试。
-- 仍待完成：P5c 数据驱动演示视频；P6 legacy 分支冻结、移除旧 Python 产品代码、正式 tag/release 与 README/Docker/发布守卫切换。`defer/drop` 项仍保持 deferred/drop，不进入 v1 默认能力。
+- P5c 数据驱动演示视频：已新增 `scripts/record_go_functional_demo.py`，从 `artifacts/go-functional-report.json` 动态生成 dashboard/poster/WebM（不硬编码检查结果）；本轮 smoke 10/10 通过并成功录制视频（本地 artifact）。
+- 仍待完成：P6 legacy 分支冻结、移除旧 Python 产品代码、正式 tag/release 与 README/Docker/发布守卫切换。`defer/drop` 项仍保持 deferred/drop，不进入 v1 默认能力。
 
 ## v1 发布前放行条件
 - 所有 `keep` 行有可运行测试，且 PR 检查通过；
