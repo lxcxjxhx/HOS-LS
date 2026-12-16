@@ -36,6 +36,9 @@ jobs:
           # reports the fixture, not the project.
           flake8 . --exclude=tests/fixtures --count --select=E9,F63,F7,F82 --show-source --statistics
 
+      - name: Verify product metric/cost claims
+        run: python scripts/check_product_claims.py
+
       - name: Lint with flake8 (style - informational, non-blocking)
         run: |
           flake8 src --count --max-line-length=120 --extend-ignore=C901,E301,E402,F401,F841,E712,F541,W293,F811 --statistics || true
