@@ -123,13 +123,82 @@ func TestScanErrors(t *testing.T) {
 	}
 }
 
-func TestHarnessSkeleton(t *testing.T) {
-	code, out, _ := invoke("harness", "--help")
+func TestHarnessTools(t *testing.T) {
+	code, out, errOut := invoke("harness", "--help")
 	if code != 0 || !strings.Contains(out, "inspect") {
 		t.Fatalf("harness help failed: code=%d out=%q", code, out)
 	}
-	code, _, errOut := invoke("harness", "inspect", "run-1")
-	if code != 2 || !strings.Contains(errOut, "P4") {
-		t.Fatalf("harness stub failed: code=%d err=%q", code, errOut)
+	code, out, errOut = invoke("harness", "tools")
+	if code != 0 {
+		t.Fatalf("harness tools failed: code=%d out=%q err=%q", code, out, errOut)
+	}
+	var tools struct {
+		SchemaVersion string `json:"schema_version"`
+		Tools         []struct {
+			Name string `json:"name"`
+		} `json:"tools"`
+	}
+	if err := json.Unmarshal([]byte(out), &tools); err != nil {
+		t.Fatalf("invalid tools json: %v\n%s", err, out)
+	}
+	if tools.SchemaVersion != "1" || len(tools.Tools) != 1 || tools.Tools[0].Name != "security_scan" {
+		t.Fatalf("unexpected tools: %+v", tools)
+	}
+}
+
+func TestHarnessScanInspectResume(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "app.py")
+	if err := os.WriteFile(target, []byte("password = \"secret-value-123\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runsDir := filepath.Join(dir, "runs")
+	code, out, errOut := invoke("scan", "--harness", "--harness-dir", runsDir, "--static-only", "--format", "json", target)
+	if code != 0 {
+		t.Fatalf("harness scan failed: code=%d out=%q err=%q", code, out, errOut)
+	}
+	var result domain.ScanResult
+	if err := json.Unmarshal([]byte(out), &result); err != nil || len(result.Findings) != 1 {
+		t.Fatalf("unexpected harness scan result: %v %+v", err, result)
+	}
+	entries, err := os.ReadDir(runsDir)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("expected one run directory: entries=%d err=%v", len(entries), err)
+	}
+	runID := entries[0].Name()
+	code, out, errOut = invoke("harness", "inspect", "--harness-dir", runsDir, runID)
+	if code != 0 {
+		t.Fatalf("harness inspect failed: code=%d out=%q err=%q", code, out, errOut)
+	}
+	var snapshot struct {
+		Status      string `json:"status"`
+		EventsCount int    `json:"events_count"`
+		Attempt     int    `json:"attempt"`
+	}
+	if err := json.Unmarshal([]byte(out), &snapshot); err != nil {
+		t.Fatalf("invalid inspect json: %v\n%s", err, out)
+	}
+	if snapshot.Status != "completed" || snapshot.EventsCount < 4 || snapshot.Attempt != 1 {
+		t.Fatalf("unexpected snapshot: %+v", snapshot)
+	}
+	eventsPath := filepath.Join(runsDir, runID, "events.jsonl")
+	before, err := os.ReadFile(eventsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut = invoke("harness", "resume", "--harness-dir", runsDir, runID)
+	if code != 0 || !strings.Contains(out, `"status": "completed"`) {
+		t.Fatalf("harness resume failed: code=%d out=%q err=%q", code, out, errOut)
+	}
+	after, err := os.ReadFile(eventsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before) != string(after) {
+		t.Fatal("completed resume must not modify events")
+	}
+	code, _, errOut = invoke("harness", "inspect", "--harness-dir", runsDir, "no-such-run")
+	if code != 1 || !strings.Contains(errOut, "harness inspect failed") {
+		t.Fatalf("missing run should fail: code=%d err=%q", code, errOut)
 	}
 }
