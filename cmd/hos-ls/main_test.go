@@ -23,7 +23,7 @@ func invoke(args ...string) (int, string, string) {
 
 func TestVersionAndHelp(t *testing.T) {
 	code, out, _ := invoke("version")
-	if code != 0 || !strings.Contains(out, "R00F00SP01") || !strings.Contains(out, "0.0.1-dev") {
+	if code != 0 || !strings.Contains(out, "R00F00SP01") || !strings.Contains(out, "0.0.1") {
 		t.Fatalf("version failed: code=%d out=%q", code, out)
 	}
 	code, out, _ = invoke("help")

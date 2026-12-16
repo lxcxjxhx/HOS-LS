@@ -24,6 +24,12 @@ jobs:
           fetch-depth: 0
           ref: "${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}"
 
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: true
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -38,28 +44,44 @@ jobs:
             echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Validate release metadata
-        run: python scripts/release.py check --tag "${{ steps.tag.outputs.tag }}"
+      - name: Validate release metadata and claims
+        run: python3 scripts/check_go_release.py check --tag "${{ steps.tag.outputs.tag }}"
 
-      - name: Verify product claims
-        run: python scripts/check_product_claims.py
+      - name: Format check
+        run: test -z "$(gofmt -l .)"
 
-      - name: Run deterministic unit suites
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Race test
+        run: go test -race ./...
+
+      - name: Functional smoke
+        run: python3 scripts/go_functional_smoke.py
+
+      - name: Build cross-platform release binaries
+        env:
+          HOS_LS_COMMIT: ${{ github.sha }}
         run: |
-          python -m unittest discover -s tests/unit/harness -p "test_*.py"
-          python -m unittest discover -s tests/unit -p "test_release_tooling.py"
-          python -m unittest discover -s tests/unit -p "test_semantic_cleanup.py"
+          VERSION="$(python3 scripts/check_go_release.py version)"
+          HOS_LS_VERSION="$VERSION" python3 scripts/build_go_binaries.py
 
-      - name: Publish GitHub Release
+      - name: Publish GitHub Release and assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ steps.tag.outputs.tag }}"
-          VERSION="$(python scripts/release.py version)"
-          TITLE="$(python scripts/release.py title)"
+          VERSION="$(python3 scripts/check_go_release.py version)"
+          TITLE="$(python3 scripts/check_go_release.py title)"
           NOTES="docs/releases/v${VERSION}.md"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists; skipping publish"
+            echo "Release $TAG already exists; uploading assets with clobber"
           else
             gh release create "$TAG" --verify-tag --title "$TITLE" --notes-file "$NOTES"
           fi
+          while IFS= read -r -d '' file; do
+            gh release upload "$TAG" "$file" --clobber
+          done < <(find dist/go -type f -print0)

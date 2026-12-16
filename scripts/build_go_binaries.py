@@ -52,7 +52,7 @@ def sha256(path: Path) -> str:
 
 
 def main() -> int:
-    version = os.environ.get("HOS_LS_VERSION", "0.0.1-dev").strip() or "0.0.1-dev"
+    version = os.environ.get("HOS_LS_VERSION", "0.0.1").strip() or "0.0.1"
     commit = os.environ.get("HOS_LS_COMMIT", "").strip() or git_short_commit()
     go = find_go()
     if OUT.exists():
