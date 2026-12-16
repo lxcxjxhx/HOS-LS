@@ -15,10 +15,11 @@ from contextlib import redirect_stdout
 import json
 import os
 import sys
-from typing import Any, Callable, Mapping, Optional, TextIO
+from typing import Any, Callable, Iterable, Mapping, Optional, TextIO
 
 from src import __version__
 from src.harness import DEFAULT_ARTIFACT_ROOT, builtin_tool_specs
+from src.harness.policy import allowed_roots_from_env, resolve_target_within_roots
 
 PROTOCOL_VERSION = "2024-11-05"
 SUPPORTED_PROTOCOL_VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18")
@@ -37,8 +38,16 @@ def _default_scan_handler(target: str) -> Any:
 class McpHarnessServer:
     """Small, single-threaded MCP stdio server for ``security_scan``."""
 
-    def __init__(self, scan_handler: Optional[Callable[[str], Any]] = None) -> None:
+    def __init__(
+        self,
+        scan_handler: Optional[Callable[[str], Any]] = None,
+        allowed_roots: Optional[Iterable[Any]] = None,
+    ) -> None:
         self._scan_handler = scan_handler or _default_scan_handler
+        if allowed_roots is None:
+            self._allowed_roots = allowed_roots_from_env()
+        else:
+            self._allowed_roots = tuple(allowed_roots)
 
     @staticmethod
     def _tool_defs():
@@ -72,8 +81,11 @@ class McpHarnessServer:
         if extra:
             return self._error(None, -32602, f"unexpected argument(s): {', '.join(extra)}")
         try:
+            resolved_target = resolve_target_within_roots(
+                arguments["target"], self._allowed_roots
+            )
             with redirect_stdout(sys.stderr):
-                run = self._scan_handler(arguments["target"])
+                run = self._scan_handler(str(resolved_target))
             manifest = getattr(run, "manifest", {})
             summary = (
                 dict(manifest.get("summary", {}))

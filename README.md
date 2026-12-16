@@ -250,7 +250,7 @@ python -m src.harness.mcp_server
 
 - 编程入口：`from src.harness import HarnessRunner, builtin_tool_specs, inspect_run, replay_run`。
 - 恢复语义：completed 校验哈希后只读返回；failed/interrupted 追加新 attempt 重试；结果已落盘但缺完成事件时直接收尾。
-- 当前只包装现有 `security_scan` 工具，不改变检测逻辑；暂不支持 fork/压缩，分层工具与外部协议见 [Harness 模式说明](docs/harness-mode.md)。
+- 当前只包装现有 `security_scan` 工具，不改变检测逻辑；MCP 调用可用 `HOS_LS_HARNESS_ALLOWED_ROOTS` 限制目标根目录；暂不支持 fork/压缩，分层工具与完整能力见 [Harness 模式说明](docs/harness-mode.md)。
 
 ---
 
