@@ -29,7 +29,15 @@ def test_scan_help_exposes_opt_in_harness_mode() -> None:
     assert result.exit_code == 0, result.output
     assert "--harness" in result.output
     assert "--harness-dir" in result.output
+    assert "--harness-resume" in result.output
     assert "默认保持原扫描路径" in result.output
+
+
+def test_harness_resume_requires_harness_flag() -> None:
+    result = CliRunner().invoke(cli, ["scan", "--harness-resume", "run-test", "."])
+
+    assert result.exit_code == 2
+    assert "--harness-resume requires --harness" in result.output
 
 
 def test_scan_arguments_configure_pure_ai_runtime() -> None:

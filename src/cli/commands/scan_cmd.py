@@ -42,6 +42,12 @@ from src.cli.main import cli, console
     default=None,
     help="Harness 运行工件目录（默认 .hos-ls/harness）",
 )
+@click.option(
+    "--harness-resume",
+    default=None,
+    metavar="RUN_ID",
+    help="恢复指定 Harness 运行（需同时加 --harness；目标路径以记录为准）",
+)
 @click.option("--skip-data-update", is_flag=True, help="跳过数据更新检查")
 @click.option("--sandbox", is_flag=True, help="启用沙盒动态验证")
 @click.option("--priority-strategy", type=click.Choice(["full-scan", "api-first", "security-first", "performance-first", "balanced"]), default=None, help="扫描优先级策略")
@@ -72,7 +78,7 @@ def scan(ctx, target, output, ruleset, diff, workers, pure_ai,
          ai_provider, ai_model, incremental, langgraph, test, resume,
          truncate_output, max_duration, max_files, full_scan, index_status,
          explain, ask, focus, tool_chain, harness, harness_dir,
-         skip_data_update, sandbox, priority_strategy, static_only,
+         harness_resume, skip_data_update, sandbox, priority_strategy, static_only,
          dynamic_only, generate_poc, run_poc, poc_only, poc_type,
          scan_ports, ports_only, port_whitelist, port_custom,
          priority_rules, all_findings, remote, remote_type, remote_host,
@@ -102,7 +108,11 @@ def scan(ctx, target, output, ruleset, diff, workers, pure_ai,
     ctx.ensure_object(dict)
     ctx.obj['config'] = config
 
-    if config.pure_ai:
+    if harness_resume and not harness:
+        raise click.UsageError("--harness-resume requires --harness", ctx)
+
+    # 完成的 Harness 运行可在不提供 API Key 时恢复/读取；未完成重试会在扫描阶段校验。
+    if config.pure_ai and not harness_resume:
         try:
             from src.ai.pure_ai.configuration import (
                 PureAIConfigurationError,
@@ -116,6 +126,7 @@ def scan(ctx, target, output, ruleset, diff, workers, pure_ai,
     _run_scan(
         config, target, output, remote, remote_type,
         harness=harness, harness_dir=harness_dir,
+        harness_resume=harness_resume,
     )
 
 
@@ -191,7 +202,10 @@ def _apply_scan_args(config, kwargs):
         config.scan.ruleset = kwargs['ruleset']
 
 
-def _run_scan(config, target, output, remote, remote_type, *, harness=False, harness_dir=None):
+def _run_scan(
+    config, target, output, remote, remote_type, *,
+    harness=False, harness_dir=None, harness_resume=None,
+):
     """运行扫描"""
     from src.core.scanner import SecurityScanner
     from src.core.remote_scanner import create_scanner
@@ -218,11 +232,15 @@ def _run_scan(config, target, output, remote, remote_type, *, harness=False, har
         from src.harness import DEFAULT_ARTIFACT_ROOT, HarnessRunner
 
         runner = HarnessRunner(harness_dir or DEFAULT_ARTIFACT_ROOT)
-        harness_run = runner.run_scan(target, config, scanner=scanner)
+        if harness_resume:
+            harness_run = runner.resume_scan(harness_resume, config, scanner=scanner)
+        else:
+            harness_run = runner.run_scan(target, config, scanner=scanner)
         result = harness_run.result
         if not config.quiet:
+            action = "恢复" if harness_run.resumed else "运行"
             console.print(
-                f"[cyan][HARNESS] {harness_run.run_id} 工件: {harness_run.artifact_dir}[/cyan]"
+                f"[cyan][HARNESS] {action} {harness_run.run_id} 工件: {harness_run.artifact_dir}[/cyan]"
             )
     else:
         result = scanner.scan_sync(target)

@@ -234,12 +234,16 @@ HOS-LS 的验证闭环 **不依赖 LLM 自评**，而是由确定性执行器完
 `.hos-ls/harness/<run_id>/`），方便 CI 或 AI coding agent 调用、审计和回放。
 
 ```bash
+# 运行并写事件日志/工件
 hos-ls scan . --pure-ai --harness
+
+# 恢复失败或中断的运行（完成态会幂等返回，不重新扫描）
+hos-ls scan . --pure-ai --harness --harness-resume <run_id>
 ```
 
-- 编程入口：`from src.harness import HarnessRunner; HarnessRunner().run_scan(".", config)`
-- 设计边界、与 DeepSeek Harness 模式的对照及 H2/H3 路线图见 [Harness 模式说明](docs/harness-mode.md)。
-- 当前 H1 只包装现有 `security_scan` 工具，不改变检测逻辑；事件日志暂不支持 resume/fork。
+- 编程入口：`from src.harness import HarnessRunner, replay_run`；支持 `run_scan` / `replay_run` / `resume_scan`。
+- 恢复语义：completed 校验哈希后只读返回；failed/interrupted 追加新 attempt 重试；结果已落盘但缺完成事件时直接收尾。
+- 当前只包装现有 `security_scan` 工具，不改变检测逻辑；暂不支持 fork/压缩，分层工具与外部协议见 [Harness 模式说明](docs/harness-mode.md)。
 
 ---
 
