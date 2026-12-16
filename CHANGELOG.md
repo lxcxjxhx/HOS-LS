@@ -6,6 +6,19 @@
 
 ## [Unreleased]
 
+## [0.3.13] - 2026-12-16
+
+### Fixed
+
+- 修复 `VersionRange` 对预发布版本排序错误：`1.0.0rc1` 不再被误判为满足 `>=1.0.0`；
+  `dev < a < b < rc < final < post` 按 SemVer/PEP 440 风格比较。
+- 无法识别的版本后缀不再被静默解析为数字，范围匹配返回 `False`。
+
+### Added
+
+- 为 `dependency_models` 补齐单元测试（issue #71）：边界/开闭区间、预发布与后发布、
+  等价拼写与 build 元数据、Ecosystem 别名、DependencyReport 默认可变对象独立性。
+
 ## [0.3.12] - 2026-12-16
 
 ### Removed

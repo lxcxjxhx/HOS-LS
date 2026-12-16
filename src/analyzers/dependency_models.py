@@ -112,43 +112,62 @@ class VersionRange:
     def matches(self, version: str) -> bool:
         """检查给定版本是否满足此范围约束
 
-        Args:
-            version: 待检查的版本号
-
-        Returns:
-            是否满足版本范围
+        版本按 SemVer/PEP 440 风格排序：预发布（a/b/rc/dev）小于同核心版本的正式版，
+        post 版本大于正式版。例如 ``1.0.0rc1`` 不满足 ``>=1.0.0``。
         """
-        if self.exact_version:
-            return self._compare_versions(version, self.exact_version) == 0
-
         try:
-            parts = self._parse_version_tuple(version)
+            self._parse_version(version)
+            if self.exact_version:
+                return self._compare_versions(version, self.exact_version) == 0
+            if self.min_version:
+                cmp = self._compare_versions(version, self.min_version)
+                if self.min_inclusive and cmp < 0:
+                    return False
+                if not self.min_inclusive and cmp <= 0:
+                    return False
+            if self.max_version:
+                cmp = self._compare_versions(version, self.max_version)
+                if self.max_inclusive and cmp > 0:
+                    return False
+                if not self.max_inclusive and cmp >= 0:
+                    return False
+            return True
         except ValueError:
             return False
 
-        if self.min_version:
-            min_parts = self._parse_version_tuple(self.min_version)
-            cmp = self._compare_tuples(parts, min_parts)
-            if self.min_inclusive and cmp < 0:
-                return False
-            if not self.min_inclusive and cmp <= 0:
-                return False
-
-        if self.max_version:
-            max_parts = self._parse_version_tuple(self.max_version)
-            cmp = self._compare_tuples(parts, max_parts)
-            if self.max_inclusive and cmp > 0:
-                return False
-            if not self.max_inclusive and cmp >= 0:
-                return False
-
-        return True
+    @staticmethod
+    def _parse_version(version: str) -> Tuple[Tuple[int, ...], Tuple[int, int, int]]:
+        """Parse ``1.2.3[-rc1|.post1|+build]`` into (core tuple, qualifier key)."""
+        match = re.fullmatch(
+            r"\s*[vV]?(?P<core>\d+(?:\.\d+)*)(?P<suffix>.*?)\s*", str(version)
+        )
+        if not match:
+            raise ValueError(f"invalid version: {version!r}")
+        core = tuple(int(part) for part in match.group("core").split("."))
+        suffix = match.group("suffix").strip()
+        if "+" in suffix:
+            suffix = suffix.split("+", 1)[0]
+        normalized = re.sub(r"[-_.\s]+", "", suffix.lower())
+        if normalized in ("", "final", "release", "ga"):
+            return core, (0, 0, 0)
+        for pattern, rank in (
+            (r"dev(?:elopment)?(\d*)", -4),
+            (r"(?:alpha|a)(\d*)", -3),
+            (r"(?:beta|b)(\d*)", -2),
+            (r"(?:rc|c|pre|preview|snapshot)(\d*)", -1),
+        ):
+            stage = re.fullmatch(pattern, normalized)
+            if stage:
+                return core, (rank, int(stage.group(1) or 0), 0)
+        post = re.fullmatch(r"(?:post|rev)(\d*)", normalized)
+        if post:
+            return core, (0, 0, int(post.group(1) or 0))
+        raise ValueError(f"unrecognized version suffix: {version!r}")
 
     @staticmethod
     def _parse_version_tuple(version: str) -> Tuple[int, ...]:
-        """将版本号字符串解析为可比较的整数元组"""
-        cleaned = re.sub(r"[^0-9.]", "", version)
-        return tuple(int(x) for x in cleaned.split(".") if x)
+        """Backward-compatible core numeric tuple parser."""
+        return VersionRange._parse_version(version)[0]
 
     @staticmethod
     def _compare_tuples(a: Tuple[int, ...], b: Tuple[int, ...]) -> int:
@@ -164,10 +183,17 @@ class VersionRange:
 
     @staticmethod
     def _compare_versions(v1: str, v2: str) -> int:
-        """比较两个版本号字符串"""
-        t1 = VersionRange._parse_version_tuple(v1)
-        t2 = VersionRange._parse_version_tuple(v2)
-        return VersionRange._compare_tuples(t1, t2)
+        """比较两个版本号字符串（含预发布/后发布限定符）"""
+        t1 = VersionRange._parse_version(v1)
+        t2 = VersionRange._parse_version(v2)
+        cmp = VersionRange._compare_tuples(t1[0], t2[0])
+        if cmp:
+            return cmp
+        if t1[1] < t2[1]:
+            return -1
+        if t1[1] > t2[1]:
+            return 1
+        return 0
 
 
 @dataclass
