@@ -31,6 +31,17 @@ from src.cli.main import cli, console
 @click.option("--ask", help="轻量对话")
 @click.option("--focus", help="聚焦分析指定文件或目录")
 @click.option("--tool-chain", help="工具链，用逗号分隔")
+@click.option(
+    "--harness",
+    is_flag=True,
+    help="启用可选 Harness 模式（事件日志 + 运行工件；默认保持原扫描路径）",
+)
+@click.option(
+    "--harness-dir",
+    type=click.Path(file_okay=False),
+    default=None,
+    help="Harness 运行工件目录（默认 .hos-ls/harness）",
+)
 @click.option("--skip-data-update", is_flag=True, help="跳过数据更新检查")
 @click.option("--sandbox", is_flag=True, help="启用沙盒动态验证")
 @click.option("--priority-strategy", type=click.Choice(["full-scan", "api-first", "security-first", "performance-first", "balanced"]), default=None, help="扫描优先级策略")
@@ -60,12 +71,13 @@ from src.cli.main import cli, console
 def scan(ctx, target, output, ruleset, diff, workers, pure_ai,
          ai_provider, ai_model, incremental, langgraph, test, resume,
          truncate_output, max_duration, max_files, full_scan, index_status,
-         explain, ask, focus, tool_chain, skip_data_update, sandbox,
-         priority_strategy, static_only, dynamic_only, generate_poc, run_poc,
-         poc_only, poc_type, scan_ports, ports_only, port_whitelist,
-         port_custom, priority_rules, all_findings, remote, remote_type,
-         remote_host, remote_port, remote_username, remote_password,
-         remote_key, remote_path, serial_baudrate, serial_port):
+         explain, ask, focus, tool_chain, harness, harness_dir,
+         skip_data_update, sandbox, priority_strategy, static_only,
+         dynamic_only, generate_poc, run_poc, poc_only, poc_type,
+         scan_ports, ports_only, port_whitelist, port_custom,
+         priority_rules, all_findings, remote, remote_type, remote_host,
+         remote_port, remote_username, remote_password, remote_key,
+         remote_path, serial_baudrate, serial_port):
     """执行安全扫描
     TARGET: 要扫描的目标文件或目录 (默认: 当前目录)
     """
@@ -101,7 +113,10 @@ def scan(ctx, target, output, ruleset, diff, workers, pure_ai,
         except PureAIConfigurationError as exc:
             raise click.UsageError(str(exc), ctx) from exc
 
-    _run_scan(config, target, output, remote, remote_type)
+    _run_scan(
+        config, target, output, remote, remote_type,
+        harness=harness, harness_dir=harness_dir,
+    )
 
 
 def _apply_scan_args(config, kwargs):
@@ -176,7 +191,7 @@ def _apply_scan_args(config, kwargs):
         config.scan.ruleset = kwargs['ruleset']
 
 
-def _run_scan(config, target, output, remote, remote_type):
+def _run_scan(config, target, output, remote, remote_type, *, harness=False, harness_dir=None):
     """运行扫描"""
     from src.core.scanner import SecurityScanner
     from src.core.remote_scanner import create_scanner
@@ -199,7 +214,18 @@ def _run_scan(config, target, output, remote, remote_type):
         scanner._answer_question(ask)
         return
 
-    result = scanner.scan_sync(target)
+    if harness:
+        from src.harness import DEFAULT_ARTIFACT_ROOT, HarnessRunner
+
+        runner = HarnessRunner(harness_dir or DEFAULT_ARTIFACT_ROOT)
+        harness_run = runner.run_scan(target, config, scanner=scanner)
+        result = harness_run.result
+        if not config.quiet:
+            console.print(
+                f"[cyan][HARNESS] {harness_run.run_id} 工件: {harness_run.artifact_dir}[/cyan]"
+            )
+    else:
+        result = scanner.scan_sync(target)
 
     if output:
         from src.reporting.generator import generate_report

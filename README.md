@@ -227,6 +227,22 @@ HOS-LS 的验证闭环 **不依赖 LLM 自评**，而是由确定性执行器完
 
 ---
 
+## 🧰 Harness 模式（可选架构）
+
+默认 `scan` 路径保持不变；加 `--harness` 后，扫描通过工具注册表执行，并为每次运行写出
+仅追加事件日志与独立工件目录（`manifest.json` / `events.jsonl` / `result.json`，默认在
+`.hos-ls/harness/<run_id>/`），方便 CI 或 AI coding agent 调用、审计和回放。
+
+```bash
+hos-ls scan . --pure-ai --harness
+```
+
+- 编程入口：`from src.harness import HarnessRunner; HarnessRunner().run_scan(".", config)`
+- 设计边界、与 DeepSeek Harness 模式的对照及 H2/H3 路线图见 [Harness 模式说明](docs/harness-mode.md)。
+- 当前 H1 只包装现有 `security_scan` 工具，不改变检测逻辑；事件日志暂不支持 resume/fork。
+
+---
+
 ## 📊 小样本实测结果（RepoPairBench 子集，50 对）
 
 > **口径**：小样本 50 对（50 个漏洞版本 + 50 个修复后版本），RepoPairBench 子集，函数级、单轮，模型 deepseek-v4-flash。确认率 21/50=42%，patched 误报 14/50=28%，高危识别 27/50=54%，Pair-Correct 13/50=26%。仅代表该子集，不是全量基准或生产 SLA；逐样本原始结果与账单尚待归档到可复现证据包。
