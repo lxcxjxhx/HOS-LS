@@ -8,7 +8,7 @@
 
 <div style="margin: 8px 0;">
 
-<img src="https://img.shields.io/badge/Version-v0.3.10.0-blue?style=for-the-badge" />
+<img src="https://img.shields.io/badge/Version-v0.3.11-blue?style=for-the-badge" />
 <img src="https://img.shields.io/badge/Focus-AI%20Security%20Scanning-red?style=for-the-badge" />
 <img src="https://img.shields.io/badge/Type-Hybrid%20SAST%2BLLM-purple?style=for-the-badge" />
 <img src="https://img.shields.io/badge/Language-Python%203.8%2B-green?style=for-the-badge" />
@@ -466,8 +466,9 @@ hos-ls scan . --truncate-output --max-duration 3600   # 到时截断并输出报
 
 ## 🤝 贡献与许可
 
-- **贡献**：Fork → 分支 → 提交 → PR。贡献代码即表示同意 [DCO](https://developercertificate.org/)，详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
-- **测试**：`pytest`（32 个测试用例）+ `flake8`（致命错误阻塞）。
+- **贡献**：Fork → 短分支 → Conventional Commits 提交 → PR。贡献代码即表示同意 [DCO](https://developercertificate.org/)，详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- **发布规范**：版本/分支/门禁/回滚与 `R00F00SP00` Release 编号规则见 [发布规范](docs/release-policy.md)；发布说明汇总在 [CHANGELOG.md](CHANGELOG.md)。
+- **测试**：确定性 stdlib 套件（Harness + 发布工具）+ `flake8` 致命错误阻塞 + 产品口径/发布元数据守卫；完整依赖套件现状见 CI workflow。
 - **License**：本项目采用 **GNU AGPLv3**（OSI 认证的强互惠许可证）。作为 SaaS / 云服务对外提供服务时，必须向所有用户公开完整的服务端源码；商业使用请联系维护者。
 
 <a href="https://www.gnu.org/licenses/agpl-3.0"><img src="https://img.shields.io/badge/License-AGPLv3-blue.svg" /></a>

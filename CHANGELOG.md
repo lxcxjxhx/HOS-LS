@@ -1,0 +1,73 @@
+# Changelog
+
+本文件记录 HOS-LS 面向用户的版本变更，格式遵循 Keep a Changelog。版本号自 `0.3.11` 起使用
+3 段 SemVer；Release 编号/tag 使用 `R00F00SP00`（见 `docs/release-policy.md`）。
+历史 `v0.3.x` 四段标签保持不可变，较早记录见 GitHub Releases。
+
+## [Unreleased]
+
+## [0.3.11] - 2026-12-16
+
+### Added
+
+- 发布规范 `docs/release-policy.md`：主干开发、逐节点 PR/合并、质量门禁、回滚与热修复规则。
+- `scripts/release.py`：3 段 SemVer 与 `R00F00SP00` 映射、发布元数据一致性检查、GitHub Release 标题。
+- `.github/workflows/release.yml`：tag 触发的发布元数据校验、确定性测试与 GitHub Release 发布。
+- `.github/PULL_REQUEST_TEMPLATE.md` 与 `CHANGELOG.md`。
+- CI 增加 release metadata 校验与确定性 stdlib 套件执行步骤。
+
+### Changed
+
+- 包版本规范化：`0.3.10.0` → `0.3.11`；新发布 tag 采用 `R00F03SP11` 格式。
+- CONTRIBUTING/README 指向统一发布规范；旧四段版本仅作历史保留。
+
+## [0.3.10.0] - 2026-12-16
+
+### Added
+
+- MCP `tools/list` 增加只读 `harness_inspect(run_id)` 工具；`tools/call` 支持只读运行快照。
+
+### Changed
+
+- MCP 多工具契约文档与测试更新；白名单仅作用于 `security_scan`。
+
+## [0.3.9.1] - 2026-12-16
+
+### Added
+
+- `scripts/check_product_claims.py` 与 CI 步骤：校验小样本指标算术、成本边界与禁用表述。
+
+## [0.3.9.0] - 2026-12-16
+
+### Added
+
+- `HOS_LS_HARNESS_ALLOWED_ROOTS` 目标根目录白名单（解析后包含检查）。
+- `ToolRegistry` 对闭合 schema 拒绝意外参数。
+
+## [0.3.8.0] - 2026-12-16
+
+### Added
+
+- 最小 MCP stdio 服务：`initialize` / `ping` / `tools/list` / `tools/call`（`security_scan`）。
+- 扫描执行期间重定向 stdout 保护协议流。
+
+## [0.3.7.0] - 2026-12-16
+
+### Added
+
+- `builtin_tool_specs()`、`inspect_run()` 与 `hos-ls harness tools/inspect` 只读 JSON 接口。
+
+## [0.3.6.0] - 2026-12-16
+
+### Added
+
+- `replay_run()`、`HarnessRunner.resume_scan()` 与 CLI `--harness-resume`。
+- 完成态只读幂等恢复、失败/中断 attempt 重试、悬空结果收尾和哈希/事件序号校验。
+
+## [0.3.5.0] - 2026-12-16
+
+### Added
+
+- `--harness` 可选模式、`ToolRegistry`/`ToolSpec`、`security_scan` 工具。
+- 仅追加 `events.jsonl`、`manifest.json`/`result.json` 运行工件与 `HarnessRunner`。
+- 产品化方案 N1 与 README 指标/成本口径纠偏（PR #73）。
