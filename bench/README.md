@@ -8,6 +8,7 @@
 - 位置：`bench-runs/hosls-eval/`（仓库外，`HOS-LS-paper/bench-runs/hosls-eval`）
 - `vuln/`：100 个含漏洞的真实代码样本
 - `patched/`：100 个对应修复后样本（用于测误报/精度）
+- **分数卡存档**：RepoPairBench 50 对子集的原始结果 JSON 与账单存放在论文仓库（评审期后公开，可按需向作者索取）；本仓库保留复跑入口与通用 bench 工具，不随仓库分发原始分数卡。
 
 ## 用法
 
