@@ -14,37 +14,9 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from src.utils.logger import get_logger
 
-# Common package names per ecosystem, used as the baseline for typosquat detection.
-# An incomplete table can only cause a missed warning, never a false one: a name that
-# is not listed here is simply never treated as "the real package".
-_WELL_KNOWN_PACKAGES: Dict[str, List[str]] = {
-    "PyPI": [
-        "requests", "urllib3", "numpy", "pandas", "scipy", "flask", "django",
-        "pytest", "setuptools", "pip", "wheel", "six", "pyyaml", "click",
-        "jinja2", "boto3", "sqlalchemy", "pydantic", "httpx", "aiohttp",
-        "cryptography", "pillow", "beautifulsoup4", "lxml", "celery", "redis",
-    ],
-    "npm": [
-        "react", "react-dom", "express", "lodash", "axios", "webpack",
-        "typescript", "eslint", "jest", "vue", "next", "chalk", "commander",
-        "dotenv", "moment", "uuid", "zod", "vite", "esbuild", "prettier",
-    ],
-    "Maven": [
-        "org.springframework:spring-core", "org.springframework:spring-web",
-        "com.google.guava:guava", "org.slf4j:slf4j-api", "junit:junit",
-        "org.apache.commons:commons-lang3", "com.fasterxml.jackson.core:jackson-databind",
-    ],
-}
-
-# Packages their ecosystem has deprecated or told users to stop depending on.
-# A hit here is reported as a supply-chain warning regardless of version.
-_DEPRECATED_PACKAGES: Dict[str, Set[str]] = {
-    "PyPI": {"distribute", "pycrypto", "nose", "sklearn", "mock", "imp"},
-    "npm": {"request", "tslint", "node-sass", "nomnom"},
-    "Maven": set(),
-}
-
 from src.analyzers.dependency_models import (
+    _DEPRECATED_PACKAGES,
+    _WELL_KNOWN_PACKAGES,
     DependencyInfo,
     DependencyReport,
     DependencyType,
@@ -977,8 +949,12 @@ class _SupplyChainRiskAssessor:
         if candidate == target:
             return False
 
-        # 编辑距离检测（Levenshtein distance <= 2）
+        # 编辑距离检测（Levenshtein distance == 1）
         if self._edit_distance(candidate, target) == 1:
+            return True
+
+        # 相邻字符换位（如 requests -> reqeusts），Levenshtein 距离为 2
+        if self._is_adjacent_transposition(candidate, target):
             return True
 
         # 常见替换模式
@@ -988,6 +964,20 @@ class _SupplyChainRiskAssessor:
                 return True
 
         return False
+
+    @staticmethod
+    def _is_adjacent_transposition(candidate: str, target: str) -> bool:
+        """Return True when candidate swaps exactly one adjacent character pair."""
+        if len(candidate) != len(target) or candidate == target:
+            return False
+        diffs = [i for i, (a, b) in enumerate(zip(candidate, target)) if a != b]
+        if len(diffs) != 2 or diffs[1] != diffs[0] + 1:
+            return False
+        left, right = diffs
+        return (
+            candidate[left] == target[right]
+            and candidate[right] == target[left]
+        )
 
     @staticmethod
     def _edit_distance(s1: str, s2: str) -> int:
