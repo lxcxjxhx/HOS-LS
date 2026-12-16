@@ -243,6 +243,9 @@ hos-ls scan . --pure-ai --harness --harness-resume <run_id>
 # 只读机器接口（纯 JSON，不启动扫描）
 hos-ls harness tools
 hos-ls harness inspect <run_id>
+
+# 最小 MCP stdio 工具入口（需外部 MCP 客户端）
+python -m src.harness.mcp_server
 ```
 
 - 编程入口：`from src.harness import HarnessRunner, builtin_tool_specs, inspect_run, replay_run`。
