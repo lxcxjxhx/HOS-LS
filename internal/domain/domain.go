@@ -68,6 +68,7 @@ type ScanResult struct {
 	Status        string         `json:"status"`
 	Findings      []Finding      `json:"findings"`
 	Summary       map[string]int `json:"summary,omitempty"`
+	Coverage      map[string]any `json:"coverage,omitempty"`
 	StartedAt     string         `json:"started_at,omitempty"`
 	FinishedAt    string         `json:"finished_at,omitempty"`
 	DurationMS    int64          `json:"duration_ms,omitempty"`

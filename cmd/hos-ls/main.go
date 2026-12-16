@@ -10,10 +10,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
+	"github.com/lxcxjxhx/hos-ls/internal/audit"
 	"github.com/lxcxjxhx/hos-ls/internal/config"
 	"github.com/lxcxjxhx/hos-ls/internal/domain"
 	"github.com/lxcxjxhx/hos-ls/internal/harness"
+	"github.com/lxcxjxhx/hos-ls/internal/provider"
 	"github.com/lxcxjxhx/hos-ls/internal/report"
 	"github.com/lxcxjxhx/hos-ls/internal/scanner"
 	"github.com/lxcxjxhx/hos-ls/internal/version"
@@ -37,6 +40,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	case "scan":
 		return runScan(args[1:], stdout, stderr)
+	case "audit":
+		return runAudit(args[1:], stdout, stderr)
 	case "harness":
 		return runHarness(args[1:], stdout, stderr)
 	case "config":
@@ -55,8 +60,9 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Commands:")
 	fmt.Fprintln(w, "  version             print version, commit and release code")
-	fmt.Fprintln(w, "  scan                scan a target (static/cascade/AI contract planned in P2+)")
-	fmt.Fprintln(w, "  harness             inspect/replay/run harness artifacts")
+	fmt.Fprintln(w, "  scan                scan a target with deterministic static rules (optional --harness)")
+	fmt.Fprintln(w, "  audit               run unit-review/diff-review workflow (optional --ai verification)")
+	fmt.Fprintln(w, "  harness             inspect/replay/resume harness artifacts")
 	fmt.Fprintln(w, "  config validate     validate strict YAML configuration")
 	fmt.Fprintln(w, "  help                show this help")
 }
@@ -154,6 +160,170 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	if err := os.WriteFile(*output, data, 0o644); err != nil {
+		fmt.Fprintf(stderr, "write report: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func runAudit(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("audit", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.Usage = func() {
+		fmt.Fprintln(fs.Output(), "Usage: hos-ls audit [--workflow unit-review|diff-review] [--baseline PATH] [--ai] TARGET")
+		fmt.Fprintln(fs.Output(), "Runs candidate scan + optional independent AI verification under the harness contract.")
+		fs.PrintDefaults()
+	}
+	var configPath, workflow, baselinePath, writeBaseline, format, output, harnessDir string
+	var useAI, useHarness bool
+	fs.StringVar(&configPath, "config", "", "path to strict hos-ls.yaml")
+	fs.StringVar(&configPath, "c", "", "path to strict hos-ls.yaml")
+	fs.StringVar(&workflow, "workflow", "", "audit workflow: unit-review or diff-review")
+	fs.StringVar(&baselinePath, "baseline", "", "baseline JSON for diff-review filtering")
+	fs.StringVar(&writeBaseline, "write-baseline", "", "write current findings baseline to PATH")
+	fs.BoolVar(&useAI, "ai", false, "run independent AI verification (requires configured provider)")
+	fs.BoolVar(&useHarness, "harness", false, "record the audit as a harness run")
+	fs.StringVar(&harnessDir, "harness-dir", "", "harness runs directory (default: config harness.dir)")
+	fs.StringVar(&format, "format", "", "report format: json, sarif or markdown")
+	fs.StringVar(&output, "output", "", "write report to PATH")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() < 1 {
+		fmt.Fprintln(stderr, "audit requires a target path")
+		fs.Usage()
+		return 2
+	}
+	cfg, err := config.Load(configPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "config invalid: %v\n", err)
+		return 1
+	}
+	if workflow == "" {
+		workflow = cfg.Audit.Workflow
+	}
+	if workflow != "unit-review" && workflow != "diff-review" {
+		fmt.Fprintf(stderr, "unsupported audit workflow %q\n", workflow)
+		return 1
+	}
+	if workflow == "diff-review" && baselinePath == "" {
+		fmt.Fprintln(stderr, "diff-review requires --baseline")
+		return 1
+	}
+	formatChoice := format
+	if formatChoice == "" && output != "" {
+		switch strings.ToLower(filepath.Ext(output)) {
+		case ".sarif":
+			formatChoice = "sarif"
+		case ".md", ".markdown":
+			formatChoice = "markdown"
+		case ".json":
+			formatChoice = "json"
+		}
+	}
+	if formatChoice == "" {
+		formatChoice = cfg.Report.Format
+	}
+	normalizedFormat, err := report.NormalizeFormat(formatChoice)
+	if err != nil {
+		fmt.Fprintf(stderr, "%v\n", err)
+		return 1
+	}
+	var prov provider.Provider
+	if useAI {
+		prov = provider.NewOpenAI(cfg.AI.BaseURL, cfg.AI.APIKey, cfg.AI.Model)
+	}
+	engine := audit.New(prov, cfg.Scan, cfg.Audit)
+	opts := audit.Options{
+		Target: fs.Arg(0), Workflow: workflow, BaselinePath: baselinePath,
+		Model: cfg.AI.Model, MaxTokens: cfg.AI.MaxTokens, Temperature: cfg.AI.Temperature,
+	}
+	ctx := context.Background()
+	var cancel context.CancelFunc
+	if cfg.AI.TimeoutSeconds > 0 {
+		ctx, cancel = context.WithTimeout(ctx, time.Duration(cfg.AI.TimeoutSeconds)*time.Second)
+		defer cancel()
+	}
+	var result domain.ScanResult
+	if useHarness {
+		dir := harnessDir
+		if strings.TrimSpace(dir) == "" {
+			dir = cfg.Harness.Dir
+		}
+		reg := harness.NewRegistry()
+		err := reg.Register(harness.ToolSpec{
+			Name:        "audit_review",
+			Description: "Run unit-review or diff-review workflow with optional independent AI verification.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"target":   map[string]any{"type": "string"},
+					"workflow": map[string]any{"type": "string", "enum": []any{"unit-review", "diff-review"}},
+					"baseline": map[string]any{"type": "string"},
+				},
+				"required":             []any{"target", "workflow"},
+				"additionalProperties": false,
+			},
+			Handler: func(ctx context.Context, args map[string]any) (any, error) {
+				target, _ := args["target"].(string)
+				workflowArg, _ := args["workflow"].(string)
+				baselineArg, _ := args["baseline"].(string)
+				return engine.Run(ctx, audit.Options{
+					Target: target, Workflow: workflowArg, BaselinePath: baselineArg,
+					Model: opts.Model, MaxTokens: opts.MaxTokens, Temperature: opts.Temperature,
+				})
+			},
+		})
+		if err != nil {
+			fmt.Fprintf(stderr, "audit tool registration failed: %v\n", err)
+			return 1
+		}
+		runner := harness.NewRunner(dir, reg)
+		toolArgs := map[string]any{"target": opts.Target, "workflow": opts.Workflow}
+		if baselinePath != "" {
+			toolArgs["baseline"] = baselinePath
+		}
+		run, err := runner.RunTool(ctx, "audit_review", toolArgs)
+		if err != nil {
+			fmt.Fprintf(stderr, "harness audit failed: %v\n", err)
+			return 1
+		}
+		result = run.Result
+		fmt.Fprintf(stderr, "[HARNESS] run=%s profile=audit artifacts=%s\n", run.RunID, run.ArtifactDir)
+	} else {
+		result, err = engine.Run(ctx, opts)
+		if err != nil {
+			fmt.Fprintf(stderr, "audit failed: %v\n", err)
+			return 1
+		}
+	}
+	if writeBaseline != "" {
+		baseline, err := audit.BuildBaseline(opts.Target, result, cfg.Scan)
+		if err != nil {
+			fmt.Fprintf(stderr, "build baseline: %v\n", err)
+			return 1
+		}
+		if err := audit.SaveBaseline(writeBaseline, baseline); err != nil {
+			fmt.Fprintf(stderr, "write baseline: %v\n", err)
+			return 1
+		}
+	}
+	data, err := report.Generate(result, normalizedFormat)
+	if err != nil {
+		fmt.Fprintf(stderr, "report failed: %v\n", err)
+		return 1
+	}
+	if output == "" {
+		_, _ = stdout.Write(data)
+		if len(data) > 0 && data[len(data)-1] != '\n' {
+			fmt.Fprintln(stdout)
+		}
+		return 0
+	}
+	if err := os.WriteFile(output, data, 0o644); err != nil {
 		fmt.Fprintf(stderr, "write report: %v\n", err)
 		return 1
 	}

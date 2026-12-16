@@ -3,9 +3,13 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/lxcxjxhx/hos-ls/internal/domain"
@@ -120,6 +124,106 @@ func TestScanErrors(t *testing.T) {
 	code, _, errOut = invoke("scan", "--static-only", "--format", "json", filepath.Join(t.TempDir(), "missing"))
 	if code != 1 || !strings.Contains(errOut, "scan failed") {
 		t.Fatalf("missing target: code=%d err=%q", code, errOut)
+	}
+}
+
+func TestAuditWithMockProvider(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "app.py")
+	if err := os.WriteFile(target, []byte("password = \"secret-value-123\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var calls int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&calls, 1)
+		if r.Header.Get("Authorization") != "Bearer test-key" {
+			t.Errorf("missing API key header")
+		}
+		var request map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Errorf("decode request: %v", err)
+		}
+		if request["model"] != "mock-model" {
+			t.Errorf("unexpected model: %v", request["model"])
+		}
+		verdict := `{"status":"confirmed","confidence":0.95,"reason":"verified against source","evidence_line":1,"evidence_snippet":"password = \"secret-value-123\"","recommendation":"rotate secret"}`
+		response, _ := json.Marshal(map[string]any{
+			"model":   "mock-model",
+			"choices": []map[string]any{{"message": map[string]any{"content": verdict}}},
+			"usage":   map[string]any{"total_tokens": 21},
+		})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(response)
+	}))
+	defer server.Close()
+	configPath := filepath.Join(dir, "hos-ls.v1.yaml")
+	configYAML := fmt.Sprintf("ai:\n  provider: openai\n  model: mock-model\n  base_url: %s/v1\n  max_tokens: 200\n  timeout_seconds: 30\naudit:\n  workflow: unit-review\n  max_units: 10\n", server.URL)
+	// The client expects the base URL to point at the OpenAI-compatible root.
+	if err := os.WriteFile(configPath, []byte(configYAML), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOS_LS_AI_API_KEY", "test-key")
+	code, out, errOut := invoke("audit", "--ai", "--config", configPath, "--format", "json", target)
+	if code != 0 {
+		t.Fatalf("audit failed: code=%d out=%q err=%q", code, out, errOut)
+	}
+	var result domain.ScanResult
+	if err := json.Unmarshal([]byte(out), &result); err != nil {
+		t.Fatalf("invalid audit json: %v\n%s", err, out)
+	}
+	if len(result.Findings) != 1 || result.Findings[0].Status != domain.StatusConfirmed || result.Findings[0].Confidence != 0.95 {
+		t.Fatalf("unexpected audit findings: %+v", result.Findings)
+	}
+	if len(result.Findings[0].Evidence) != 2 || result.Findings[0].Evidence[1].Type != "ai_verification" {
+		t.Fatalf("missing AI verification evidence: %+v", result.Findings[0].Evidence)
+	}
+	if atomic.LoadInt32(&calls) != 1 || result.Coverage["ai_verified"] != float64(1) {
+		t.Fatalf("unexpected provider calls/coverage: calls=%d coverage=%+v", calls, result.Coverage)
+	}
+}
+
+func TestAuditErrors(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "app.py")
+	if err := os.WriteFile(target, []byte("password = \"secret-value-123\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, _, errOut := invoke("audit", "--workflow", "diff-review", target)
+	if code != 1 || !strings.Contains(errOut, "requires --baseline") {
+		t.Fatalf("diff-review without baseline: code=%d err=%q", code, errOut)
+	}
+	code, _, errOut = invoke("audit", "--workflow", "unknown", target)
+	if code != 1 || !strings.Contains(errOut, "unsupported audit workflow") {
+		t.Fatalf("unknown workflow: code=%d err=%q", code, errOut)
+	}
+}
+
+func TestAuditHarnessAndBaselineWrite(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "app.py")
+	if err := os.WriteFile(target, []byte("password = \"secret-value-123\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runsDir := filepath.Join(dir, "runs")
+	baselinePath := filepath.Join(dir, "baseline.json")
+	code, out, errOut := invoke("audit", "--harness", "--harness-dir", runsDir, "--workflow", "unit-review",
+		"--write-baseline", baselinePath, "--format", "json", target)
+	if code != 0 {
+		t.Fatalf("harness audit failed: code=%d out=%q err=%q", code, out, errOut)
+	}
+	var result domain.ScanResult
+	if err := json.Unmarshal([]byte(out), &result); err != nil || len(result.Findings) != 1 {
+		t.Fatalf("unexpected result: %v %+v", err, result)
+	}
+	if _, err := os.Stat(baselinePath); err != nil {
+		t.Fatalf("baseline not written: %v", err)
+	}
+	entries, err := os.ReadDir(runsDir)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("harness run artifacts missing: entries=%d err=%v", len(entries), err)
+	}
+	code, out, errOut = invoke("harness", "inspect", "--harness-dir", runsDir, entries[0].Name())
+	if code != 0 || !strings.Contains(out, `"status": "completed"`) {
+		t.Fatalf("harness inspect failed: code=%d out=%q err=%q", code, out, errOut)
 	}
 }
 

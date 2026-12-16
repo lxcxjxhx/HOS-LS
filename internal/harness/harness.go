@@ -112,11 +112,13 @@ func (r *Runner) runDir(runID string) string {
 }
 
 func (r *Runner) RunScan(ctx context.Context, target string) (Run, error) {
-	run, err := r.runTool(ctx, "security_scan", map[string]any{"target": target})
-	if err != nil {
-		return run, err
-	}
-	return run, nil
+	return r.RunTool(ctx, "security_scan", map[string]any{"target": target})
+}
+
+// RunTool executes a registered tool as a harness run and persists artifacts.
+// The tool must return domain.ScanResult (the shared run result contract).
+func (r *Runner) RunTool(ctx context.Context, toolName string, args map[string]any) (Run, error) {
+	return r.runTool(ctx, toolName, args)
 }
 
 func (r *Runner) runTool(ctx context.Context, toolName string, args map[string]any) (Run, error) {
@@ -130,11 +132,18 @@ func (r *Runner) runTool(ctx context.Context, toolName string, args map[string]a
 	resultPath := filepath.Join(artifactDir, "result.json")
 	manifestPath := filepath.Join(artifactDir, "manifest.json")
 	target, _ := args["target"].(string)
+	profile := toolName
+	switch toolName {
+	case "security_scan":
+		profile = "scan"
+	case "audit_review":
+		profile = "audit"
+	}
 	manifest := Manifest{
 		SchemaVersion: SchemaVersion,
 		RunID:         runID,
 		Mode:          "harness",
-		Profile:       "scan",
+		Profile:       profile,
 		Status:        "running",
 		Target:        target,
 		CreatedAt:     now.Format(time.RFC3339Nano),
