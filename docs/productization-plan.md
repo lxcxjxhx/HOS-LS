@@ -132,3 +132,20 @@ PR 写清「改了什么、如何验证、指标/成本口径、是否升版本�
 
 不要写：「误报仅 28%、全面优于 SAST」「成本稳定降低 80%」「企业级零误报」「全语言全覆盖」。
 任何新数字先补分母、样本来源、日期与计算方式，再进 README 或对外材料。
+
+## 10. R00F00SP01：Go Harness-first 重写（新规划）
+
+> 更新：2026-12-16。定位：当前 Python `0.3.16` 为 legacy 基线；用 Go 重写为
+> Harness-first AI 代码审计工具，不再逐文件搬运研究性/实验性模块。
+
+- **研究输入**：[rewrite-research.md](rewrite-research.md) 记录原目标、原实现盘点与高星
+  开源 skill/项目调研（cloudflare/security-audit-skill、anthropics/skills、官方 Go MCP SDK、
+  Go agent/CLI/发布与 SAST 参考）。
+- **范围与取舍**：[parity-matrix.md](parity-matrix.md) 明确 v1 保留（扫描、规则、外部 SAST
+  级联、AI 验证、Harness、MCP、依赖检查、基线/diff review、Skill 包）与推迟/删除项（旧
+  7-Agent、RAG/训练、PoC/沙箱、远程硬件、chat/TUI、ecatsl/DCAV 研究脚本等）。
+- **实施与发布**：[rewrite-plan.md](rewrite-plan.md) 定义 P0–P6 节点；每个节点独立 PR、
+  DCO、检查通过后 squash 合并；parity gate 通过前不创建 Go 正式 tag；R00F00SP01 为本次重写
+  统一节点编号。
+- **约束不变**：本文件第 2–7 节的客户画像、级联与成本/指标口径仍有效；重写未实测前不新增
+  “更快/更省/更准”承诺。历史 `v0.3.x` tag/release 与 N/H 节点记录不改写。
