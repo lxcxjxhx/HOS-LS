@@ -68,13 +68,37 @@ def _render_html(report: Dict[str, Any]) -> str:
     failed = summary.get("failed", 0)
     skipped = summary.get("skipped", 0)
     duration_ms = summary.get("duration_ms", 0)
+    stamp_text = "PASS" if failed == 0 else "FAIL"
+    modules = list(dict.fromkeys(
+        check.get("module", "") for check in checks if check.get("status") == "passed"
+    ))
+    modules_text = _esc("、".join(modules))
+    status_labels = {"passed": "PASSED", "failed": "FAILED", "skipped": "SKIPPED"}
+    terminal_lines = []
+    for check in checks:
+        status = check.get("status", "unknown")
+        css = {"passed": "ok", "failed": "fail", "skipped": "warn"}.get(status, "warn")
+        terminal_lines.append(
+            f'<div class="{css}">[{_esc(status_labels.get(status, status.upper()))}] '
+            f'{_esc(check.get("id"))} — {_esc(str(check.get("detail", ""))[:180])}</div>'
+        )
+    terminal_html = "\n".join(terminal_lines)
+    skipped_checks = [check for check in checks if check.get("status") == "skipped"]
+    if skipped_checks:
+        scope_items = "".join(
+            f"<li><b>{_esc(check.get('id'))}</b>：{_esc(check.get('detail'))}</li>"
+            for check in skipped_checks
+        )
+    else:
+        scope_items = "<li>本次运行的检查清单无跳过项；逐项结果与证据见左侧台账。</li>"
+    scope_html = f"<ul>{scope_items}</ul>"
 
     return f"""<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HOS-LS {version} — 全功能模块实测</title>
+<title>HOS-LS {version} — 功能模块实测记录</title>
 <style>
   :root {{
     --paper: #e7ecec;
@@ -184,6 +208,8 @@ def _render_html(report: Dict[str, Any]) -> str:
   .terminal {{ background: var(--ink); color: #dbe9e8; padding: 20px 22px; font-family: var(--mono); font-size: 11px; line-height: 1.7; }}
   .terminal .prompt {{ color: var(--brass); }}
   .terminal .ok {{ color: #79c8b9; }}
+  .terminal .warn {{ color: var(--brass); }}
+  .terminal .fail {{ color: #ff7a66; }}
   .boundary {{ border-top: 1px solid var(--ink); padding-top: 14px; font-size: 13px; line-height: 1.65; color: var(--muted); }}
   .boundary h3 {{ font-family: var(--display); font-size: 18px; color: var(--ink); margin: 0 0 8px; }}
   .boundary ul {{ margin: 0; padding-left: 18px; }}
@@ -224,10 +250,10 @@ def _render_html(report: Dict[str, Any]) -> str:
   <header class="hero">
     <div class="hero-grid">
       <div>
-        <h1>FULL<br>FUNCTIONAL<span>VERIFIED.</span></h1>
-        <p class="hero-note">从 CLI、静态规则、报告生成，到 Harness 工件、MCP stdio、依赖供应链与发布守卫的逐模块实测。</p>
+        <h1>FUNCTIONAL<br>TEST<span>RECORD.</span></h1>
+        <p class="hero-note">本次实际执行 {passed}/{total} 项检查，覆盖：{modules_text}。所有数字与证据均由本次运行生成的报告 JSON 渲染。</p>
       </div>
-      <div class="stamp">PASS<small>{passed} / {total} CHECKS</small></div>
+      <div class="stamp">{stamp_text}<small>{passed} / {total} CHECKS · {skipped} SKIP</small></div>
     </div>
   </header>
   <section class="metrics" aria-label="测试摘要">
@@ -246,20 +272,13 @@ def _render_html(report: Dict[str, Any]) -> str:
   <section class="footer-grid">
     <div class="terminal">
       <div><span class="prompt">$</span> python scripts/functional_smoke.py</div>
-      <div class="ok">[PASSED] static_scan_sql — SQL Injection Detection</div>
-      <div class="ok">[PASSED] harness — run / inspect / resume OK</div>
-      <div class="ok">[PASSED] mcp — security_scan + harness_inspect OK</div>
-      <div class="ok">[PASSED] dependency — reqeusts detected, requests clean</div>
-      <div class="ok">[PASSED] guards — claims + release metadata OK</div>
+      {terminal_html}
       <div style="margin-top:10px;color:#9db8b6">Summary: {passed}/{total} passed · {failed} failed · {skipped} skipped</div>
     </div>
     <div class="boundary">
-      <h3>实测边界</h3>
-      <ul>
-        <li>真实执行：CLI、静态规则、HTML 报告、Harness、MCP stdio、依赖供应链、治理脚本。</li>
-        <li>环境边界：无 API Key 的 AI 在线调用、CodeQL 外部工具链、真实远程 SSH/串口设备未执行。</li>
-        <li>全量 pytest：{full_passed} 通过 / {full_skipped} 跳过 / {full_failed} 失败，共 {full_tests} 项。</li>
-      </ul>
+      <h3>未执行项与数据边界</h3>
+      {scope_html}
+      <p style="margin-top:10px">全量 pytest 记录：{full_passed} 通过 / {full_skipped} 跳过 / {full_failed} 失败，共 {full_tests} 项。在线真实模型 API、CodeQL 外部工具链和真实远程硬件不在本次 smoke 脚本范围内。</p>
     </div>
   </section>
 </main>
@@ -330,15 +349,21 @@ def main() -> int:
         page.screenshot(path=str(poster_path), full_page=False)
         page.evaluate("window.scrollTo({top: 520, behavior: 'smooth'})")
         page.wait_for_timeout(1600)
-        for check_id in ("static_scan_sql", "report_generation", "harness", "mcp", "dependency"):
+        # Drive the recorded walkthrough from the report itself, not a hardcoded
+        # list: every passed check is opened once so the evidence shown is the
+        # actual run output.
+        for check in report.get("checks", []):
+            if check.get("status") != "passed":
+                continue
+            check_id = check.get("id", "")
             row = page.locator(f"#check-{check_id}")
             row.scroll_into_view_if_needed()
-            page.wait_for_timeout(500)
+            page.wait_for_timeout(350)
             toggle = row.locator(".toggle")
             toggle.click()
-            page.wait_for_timeout(1900)
+            page.wait_for_timeout(1150)
             toggle.click()
-            page.wait_for_timeout(350)
+            page.wait_for_timeout(220)
         page.evaluate("window.scrollTo({top: document.body.scrollHeight, behavior: 'smooth'})")
         page.wait_for_timeout(2400)
         context.close()

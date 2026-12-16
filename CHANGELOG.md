@@ -6,6 +6,25 @@
 
 ## [Unreleased]
 
+## [0.3.16] - 2026-12-16
+
+### Fixed
+
+- 修复 Pure-AI 流水线 `_run_agent_4` / `_run_agent_5` 等确定性 Agent 方法被错误嵌套在
+  `_safety_net_agent_3` 内部、导致运行时 `AttributeError` 的问题；现在这些方法属于
+  `MultiAgentPipeline` 类，并由回归测试锁定。
+- 移除演示页 `scripts/record_functional_demo.py` 中硬编码的终端摘要、边界说明和固定检查 ID 列表：
+  标题状态、模块列表、终端输出、跳过项与视频逐项展开全部从本次 `functional-report.json` 动态渲染。
+
+### Added
+
+- `scripts/mock_llm_server.py`：本地 OpenAI 兼容 mock LLM，用于离线驱动真实 Pure-AI CLI /
+  `PureAIAnalyzer` / OpenAI provider / Agent-0..3 + 确定性 Agent-4..6 的端到端测试。
+- `scripts/functional_smoke.py` 新增 `pure_ai_mock` 检查：实际运行
+  `scan --pure-ai --harness`，校验 4 次本地 LLM 调用、1 条 `ai_analysis` 发现与 Harness 结果。
+- `tests/unit/ai/test_pure_ai_pipeline_wiring.py` 回归测试。
+- 重新生成 `docs/testing/full-functional-test-report.md` 与演示视频（数据驱动，无硬编码结果）。
+
 ## [0.3.15] - 2026-12-16
 
 ### Added

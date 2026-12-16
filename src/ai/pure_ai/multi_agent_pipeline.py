@@ -1336,40 +1336,40 @@ class MultiAgentPipeline:
             result["signal_tracking"] = signal_tracking
         return result
 
-        def _synthesize_attack_chains(self, vulnerability_verification, file_path=""):
-            """确定性合成攻击链（委托给 agent_4）"""
-            from src.ai.pure_ai.agent_4 import _synthesize_attack_chains as _impl
-            return _impl(self, vulnerability_verification, file_path)
+    def _synthesize_attack_chains(self, vulnerability_verification, file_path=""):
+        """确定性合成攻击链（委托给 agent_4）"""
+        from src.ai.pure_ai.agent_4 import _synthesize_attack_chains as _impl
+        return _impl(self, vulnerability_verification, file_path)
 
 
-        async def _run_agent_4(self, file_path, vulnerability_verification, detected_language="Unknown", context=None):
-            """运行Agent 4（委托给 agent_4.run_agent_4）"""
-            from src.ai.pure_ai.agent_4 import run_agent_4 as _impl
-            return await _impl(self, file_path, vulnerability_verification, detected_language, context)
+    async def _run_agent_4(self, file_path, vulnerability_verification, detected_language="Unknown", context=None):
+        """运行Agent 4（委托给 agent_4.run_agent_4）"""
+        from src.ai.pure_ai.agent_4 import run_agent_4 as _impl
+        return await _impl(self, file_path, vulnerability_verification, detected_language, context)
 
 
-        def _deterministic_adversarial_check(self, attack_chain_analysis):
-            """确定性对抗验证（委托给 agent_5）"""
-            from src.ai.pure_ai.agent_5 import _deterministic_adversarial_check as _impl
-            return _impl(self, attack_chain_analysis)
+    def _deterministic_adversarial_check(self, attack_chain_analysis):
+        """确定性对抗验证（委托给 agent_5）"""
+        from src.ai.pure_ai.agent_5 import _deterministic_adversarial_check as _impl
+        return _impl(self, attack_chain_analysis)
 
 
-        async def _run_agent_5(self, file_path, attack_chain_analysis, file_content, detected_language="Unknown"):
-            """运行Agent 5（委托给 agent_5.run_agent_5）"""
-            from src.ai.pure_ai.agent_5 import run_agent_5 as _impl
-            return await _impl(self, file_path, attack_chain_analysis, file_content, detected_language)
+    async def _run_agent_5(self, file_path, attack_chain_analysis, file_content, detected_language="Unknown"):
+        """运行Agent 5（委托给 agent_5.run_agent_5）"""
+        from src.ai.pure_ai.agent_5 import run_agent_5 as _impl
+        return await _impl(self, file_path, attack_chain_analysis, file_content, detected_language)
 
 
-        def _deterministic_final_decision(self, vulnerability_verification, context, adversarial_validation):
-            """确定性最终裁决（委托给 agent_6）"""
-            from src.ai.pure_ai.agent_6 import _deterministic_final_decision as _impl
-            return _impl(self, vulnerability_verification, context, adversarial_validation)
+    def _deterministic_final_decision(self, vulnerability_verification, context, adversarial_validation):
+        """确定性最终裁决（委托给 agent_6）"""
+        from src.ai.pure_ai.agent_6 import _deterministic_final_decision as _impl
+        return _impl(self, vulnerability_verification, context, adversarial_validation)
 
 
-        async def _run_agent_6(self, file_path, context, adversarial_validation, vulnerability_verification, detected_language="Unknown"):
-            """运行Agent 6（委托给 agent_6.run_agent_6）"""
-            from src.ai.pure_ai.agent_6 import run_agent_6 as _impl
-            return await _impl(self, file_path, context, adversarial_validation, vulnerability_verification, detected_language)
+    async def _run_agent_6(self, file_path, context, adversarial_validation, vulnerability_verification, detected_language="Unknown"):
+        """运行Agent 6（委托给 agent_6.run_agent_6）"""
+        from src.ai.pure_ai.agent_6 import run_agent_6 as _impl
+        return await _impl(self, file_path, context, adversarial_validation, vulnerability_verification, detected_language)
 
 
     async def _generate_with_retry(
