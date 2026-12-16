@@ -15,6 +15,7 @@ from src.harness.mcp_server import McpHarnessServer
 class McpHarnessServerTests(unittest.TestCase):
     def setUp(self):
         self.calls = []
+        self.inspected = []
 
         def scan_handler(target):
             self.calls.append(target)
@@ -26,7 +27,17 @@ class McpHarnessServerTests(unittest.TestCase):
                 manifest={"summary": {"findings": 2, "scan_status": "completed"}},
             )
 
-        self.server = McpHarnessServer(scan_handler=scan_handler, allowed_roots=())
+        def inspect_handler(run_id):
+            self.inspected.append(run_id)
+            if run_id == "missing":
+                raise FileNotFoundError("harness run does not exist")
+            return {"run_id": run_id, "status": "completed", "events_count": 4}
+
+        self.server = McpHarnessServer(
+            scan_handler=scan_handler,
+            inspect_handler=inspect_handler,
+            allowed_roots=(),
+        )
 
     def test_initialize_and_notification(self):
         init = self.server.handle_message(
@@ -54,9 +65,11 @@ class McpHarnessServerTests(unittest.TestCase):
         )
 
         tools = response["result"]["tools"]
-        self.assertEqual([tool["name"] for tool in tools], ["security_scan"])
+        self.assertEqual([tool["name"] for tool in tools], ["security_scan", "harness_inspect"])
         self.assertEqual(tools[0]["inputSchema"]["required"], ["target"])
         self.assertIs(tools[0]["inputSchema"]["additionalProperties"], False)
+        self.assertEqual(tools[1]["inputSchema"]["required"], ["run_id"])
+        self.assertIs(tools[1]["inputSchema"]["additionalProperties"], False)
 
     def test_tools_call_runs_scan_and_returns_json_text(self):
         response = self.server.handle_message(
@@ -124,6 +137,52 @@ class McpHarnessServerTests(unittest.TestCase):
         )
         self.assertEqual(unknown["error"]["code"], -32602)
         self.assertEqual(self.calls, [])
+
+    def test_tools_call_inspect_is_read_only_tool_with_json_result(self):
+        response = self.server.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 9,
+                "method": "tools/call",
+                "params": {"name": "harness_inspect", "arguments": {"run_id": "run-mcp"}},
+            }
+        )
+
+        result = response["result"]
+        self.assertFalse(result["isError"])
+        payload = json.loads(result["content"][0]["text"])
+        self.assertEqual(payload["status"], "completed")
+        self.assertEqual(payload["events_count"], 4)
+        self.assertEqual(self.inspected, ["run-mcp"])
+        self.assertEqual(self.calls, [])
+
+    def test_inspect_errors_and_invalid_run_ids(self):
+        missing = self.server.handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "tools/call",
+                "params": {"name": "harness_inspect", "arguments": {"run_id": "missing"}},
+            }
+        )
+        self.assertTrue(missing["result"]["isError"])
+        self.assertIn("FileNotFoundError", missing["result"]["content"][0]["text"])
+
+        for request_id, arguments in (
+            (11, {}),
+            (12, {"run_id": "../escape"}),
+            (13, {"run_id": "run-mcp", "path": "/tmp"}),
+        ):
+            response = self.server.handle_message(
+                {
+                    "jsonrpc": "2.0",
+                    "id": request_id,
+                    "method": "tools/call",
+                    "params": {"name": "harness_inspect", "arguments": arguments},
+                }
+            )
+            self.assertEqual(response["error"]["code"], -32602)
+        self.assertEqual(self.inspected, ["missing"])
 
     def test_serve_reads_lines_and_emits_one_response_each(self):
         lines = [

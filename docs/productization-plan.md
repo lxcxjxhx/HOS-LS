@@ -113,7 +113,8 @@ CodeQL/Semgrep 缺失时按代码降级并记录，不把「未运行」说成�
 | H2b（本 PR） | 只读机器接口：`harness tools` 输出工具契约，`harness inspect` 输出运行快照 | 纯 JSON、只读无副作用；缺运行/非法 id/损坏工件有明确错误 | 行为新增，升 minor 并写 release note |
 | H3a | 最小 MCP stdio 入口：`initialize` / `tools/list` / `tools/call` 仅暴露 `security_scan` | 协议层单测通过；工具参数严格校验；stdout 不被扫描输出污染 | 已随 v0.3.8.0 发布 |
 | H3b（本 PR） | 调用前策略：`HOS_LS_HARNESS_ALLOWED_ROOTS` 目标白名单 + 闭合 schema 参数校验 | 越界/穿越路径在扫描前拒绝；未设置白名单时保持原边界 | 行为新增，升 minor 并写 release note |
-| H3c | 分层工具与审批：静态/报告工具拆分、人工确认/OS 隔离、更多外部接入 | 每个工具可单独回放/重试；不可信调用方的前置约束明确 | 发布前评价安全边界与版本影响 |
+| H3c（本 PR） | MCP 多工具契约：增加只读 `harness_inspect(run_id)` | 只读不回写；run_id 简单名校验；缺运行/损坏工件返回工具错误 | 行为新增，升 minor 并写 release note |
+| H3d | 分层可执行工具与审批：静态/报告工具拆分、人工确认/OS 隔离、更多外部接入 | 每个工具可单独回放/重试；不可信调用方的前置约束明确 | 发布前评价安全边界与版本影响 |
 
 Harness 模式的实现事实、与 DeepSeek Harness 模式的逐项对照及不做清单见
 `docs/harness-mode.md`；不要把“对照”写成“已等价”。
