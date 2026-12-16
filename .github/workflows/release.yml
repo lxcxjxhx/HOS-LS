@@ -1,0 +1,64 @@
+name: Release Publish
+
+on:
+  push:
+    tags:
+      - 'R*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing R00F00SP00 release tag to publish'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: "${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Resolve release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Validate release metadata
+        run: python scripts/release.py check --tag "${{ steps.tag.outputs.tag }}"
+
+      - name: Verify product claims
+        run: python scripts/check_product_claims.py
+
+      - name: Run deterministic unit suites
+        run: |
+          python -m unittest discover -s tests/unit/harness -p "test_*.py"
+          python -m unittest discover -s tests/unit -p "test_release_tooling.py"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.tag.outputs.tag }}"
+          VERSION="$(python scripts/release.py version)"
+          TITLE="$(python scripts/release.py title)"
+          NOTES="docs/releases/v${VERSION}.md"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; skipping publish"
+          else
+            gh release create "$TAG" --verify-tag --title "$TITLE" --notes-file "$NOTES"
+          fi
