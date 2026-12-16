@@ -1,7 +1,8 @@
-# HOS-LS Harness 模式（可选架构，H1–H2b）
+# HOS-LS Harness 模式（可选架构，H1–H3a）
 
-> 更新：2026-12-16。状态：H1（可选模式/工具契约/事件日志）、H2（事件回放/安全恢复）与
-> H2b（只读工具清单/运行检查接口）已实现。默认 `hos-ls scan` 路径不变，`--harness` 才进入本模式。
+> 更新：2026-12-16。状态：H1（可选模式/工具契约/事件日志）、H2（事件回放/安全恢复）、
+> H2b（只读工具清单/运行检查接口）与 H3a（最小 MCP stdio 工具入口）已实现。
+> 默认 `hos-ls scan` 路径不变，`--harness` 才进入本模式。
 
 ## 1. 为什么加 Harness 模式
 
@@ -92,6 +93,36 @@ manifest 只记录 run id、目标路径、工具名和扫描摘要等最小信�
 会校验必填参数、拒绝未知工具和重复注册。分层工具（静态/报告独立工具）留下一个节点按真实
 需求拆，不为了看起来像多 Agent 而造空工具。
 
+### H3a：最小 MCP stdio 工具入口
+
+从仓库根目录启动（newline-delimited JSON-RPC 2.0，stdin/stdout）：
+
+```bash
+python -m src.harness.mcp_server
+```
+
+外部 MCP 客户端可把进程配置为 `command: python`、`args: ["-m", "src.harness.mcp_server"]`，
+并用 `HOS_LS_HARNESS_DIR` 指定工件目录（默认 `.hos-ls/harness`）。支持的最小方法集：
+
+| 方法 | 行为 |
+| --- | --- |
+| `initialize` | 返回 `protocolVersion`、`capabilities.tools`、`serverInfo`（名称 `hos-ls-harness`） |
+| `ping` | 返回空结果 |
+| `tools/list` | 返回 `security_scan` 的 `inputSchema`（来自 `builtin_tool_specs()`） |
+| `tools/call` | 仅允许 `name=security_scan` 且 `arguments={"target": "<非空路径>"}`；新增其他参数直接拒绝 |
+
+边界（按实际实现）：
+
+- 工具执行通过 `HarnessRunner.run_scan` 走与 `scan --harness` 相同的路径，生成同一套
+  `manifest/events/result` 工件；`HOS_LS_HARNESS_DIR` 可覆盖工件根目录，配置读取沿用
+  `ConfigManager.load()`（`hos-ls.yaml`）。
+- 只支持单连接、顺序处理；扫描执行期间会把 Python 标准输出重定向到 stderr，避免扫描器
+  打印污染协议流。工具异常返回 `result.isError=true` 的文本内容，不伪装成正常完成。
+- 不支持通过 MCP 恢复/删除/任意工具调用，也没有目标目录白名单或 OS 级沙箱：进程以当前
+  用户权限读取 `target`，与既有 CLI 扫描边界一致；接入不可信调用方前需要外层隔离。
+- 协议模块本身不依赖 MCP SDK，测试通过注入 handler 覆盖协议层；真实扫描的依赖/密钥校验
+  由既有扫描器负责。
+
 ## 4. 编程入口
 
 ```python
@@ -117,15 +148,15 @@ resumed = runner.resume_scan(run.run_id, config)      # 完成态幂等；失败
 对照依据是当前安装的 DeepSeek Harness 文档（入口 profile、事件溯源 Session、工具 schema
 与程序化 `ctx.agents` API）；这里描述的是设计借鉴，不是功能等价声明。
 
-| 能力维度 | DSH 的产品化做法 | HOS-LS H1–H2 实现 | 当前不做 / 后续节点 |
+| 能力维度 | DSH 的产品化做法 | HOS-LS H1–H3a 实现 | 当前不做 / 后续节点 |
 | --- | --- | --- | --- |
-| 入口模式 | 默认、headless、SDK、ACP 等多 profile | `scan` 默认模式保留；`--harness` / `--harness-resume`；只读 `harness tools` / `inspect` | 后续评估独立 headless/SDK/JSON-RPC 入口 |
-| 工具契约 | 工具注册 + JSON 输入 schema + 执行日志 | `ToolRegistry` + `ToolSpec`；`builtin_tool_specs()` / `harness tools` 导出契约 | 当前仅 1 个内置工具，无外部工具注册协议 |
+| 入口模式 | 默认、headless、SDK、ACP 等多 profile | `scan` 默认模式保留；`--harness` / `--harness-resume`；`harness tools/inspect`；最小 MCP stdio `python -m src.harness.mcp_server` | 独立 headless/SDK profile 仍按需求评估 |
+| 工具契约 | 工具注册 + JSON 输入 schema + 执行日志 | `ToolRegistry` + `ToolSpec`；`builtin_tool_specs()` / `harness tools` / MCP `tools/list` 导出契约 | 当前仅 1 个内置工具，无第三方工具注册协议 |
 | 会话记录 | 仅追加、事件溯源，可派生/回放/恢复 | `events.jsonl` 仅追加、带递增 seq；`replay_run` 可回放；`resume_scan` 安全恢复；`inspect` 只读查看 | 暂不支持 fork/compaction |
 | 产物管理 | 会话持久化、投影、查询 | 每 run 独立目录 + manifest 摘要 + sha256 校验/恢复前校验；只读 JSON 检查 | 暂无保留期/清理策略与 SQLite 查询 |
-| 编程入口 | `ctx.agents.create()/resume()` | `run_scan()`、`resume_scan()`、`replay_run()`、`inspect_run()` | 暂无 JSON-RPC/SDK server |
-| 扩展机制 | 插件组合包与 hooks | 工具注册类与可注入 scanner | H3 再评估插件/策略钩子，不先造空扩展点 |
-| 权限边界 | 工具执行前的批准/沙箱策略 | 只运行本地扫描器，不新增任意命令执行能力 | H3 若接入外部工具再补策略与人工确认 |
+| 编程入口 | `ctx.agents.create()/resume()` | `run_scan()`、`resume_scan()`、`replay_run()`、`inspect_run()`；MCP `tools/call` 仅暴露 `security_scan` | 无 SDK/ACP/完整 MCP 能力集 |
+| 扩展机制 | 插件组合包与 hooks | 工具注册类与可注入 scanner | H3b 再评估分层工具与策略钩子，不先造空扩展点 |
+| 权限边界 | 工具执行前的批准/沙箱策略 | 仅本地扫描器；MCP 只接受 `security_scan(target)`，拒绝额外参数 | H3b 若接入更多工具/不可信调用方再补白名单、审批与隔离 |
 
 ## 6. 后续节点（单独 PR）
 
@@ -133,7 +164,9 @@ resumed = runner.resume_scan(run.run_id, config)      # 完成态幂等；失败
   失败/中断重试、`result_pending_completion` 收尾、哈希篡改拒绝与事件序号校验。
 - **H2b（已完成）**：只读机器接口 `harness tools` / `harness inspect` 与
   `builtin_tool_specs()` / `inspect_run()`；不执行工具、不修改工件。
-- **H3（分层工具与外部接入）**：按扫描阶段拆出静态/报告等独立工具，并保持每个工具的幂等键
-  与失败隔离；评估 MCP/SDK 工具包装与执行策略、人工确认边界；先验证真实使用场景再扩大工具数。
+- **H3a（已完成）**：最小 MCP stdio 入口，暴露 `security_scan` 工具契约与调用；不支持恢复、
+  任意工具或沙箱，详见上节边界。
+- **H3b（分层工具与策略）**：按扫描阶段拆出静态/报告等独立工具，并保持每个工具的幂等键
+  与失败隔离；在接入更多工具或不可信调用方前补目标白名单、人工确认/审批边界与外部隔离。
 - **H4（发布与评测）**：为 Harness 模式补独立评测与版本说明；无样本与账单证据前，不新增
   效率/准确率承诺。

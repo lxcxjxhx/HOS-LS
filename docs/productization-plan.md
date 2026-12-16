@@ -106,7 +106,8 @@ CodeQL/Semgrep 缺失时按代码降级并记录，不把「未运行」说成�
 | H1（可选架构） | `--harness` 可选模式：工具契约、仅追加事件日志、每 run 工件；默认 scan 不变 | 默认路径回归测试通过；无 API/模型依赖的 runner 单测通过 | 行为新增但默认关闭，按发布规则补 release note |
 | H2（本 PR） | Harness 事件回放 + 安全 resume：完成态幂等、失败/中断重试、悬空结果收尾、哈希/序号校验 | 幂等 resume 与失败用例可复现；重放不触发扫描；不重写扫描器 | 行为变更，升 minor 并写 release note |
 | H2b（本 PR） | 只读机器接口：`harness tools` 输出工具契约，`harness inspect` 输出运行快照 | 纯 JSON、只读无副作用；缺运行/非法 id/损坏工件有明确错误 | 行为新增，升 minor 并写 release note |
-| H3 | 分层工具与外部接入：静态/报告工具拆分、MCP/SDK 包装、执行策略与确认边界 | 每个工具可单独回放/重试；外部调用有受控入口 | 发布前评价安全边界与版本影响 |
+| H3a（本 PR） | 最小 MCP stdio 入口：`initialize` / `tools/list` / `tools/call` 仅暴露 `security_scan` | 协议层单测通过；工具参数严格校验；stdout 不被扫描输出污染 | 行为新增，升 minor 并写 release note |
+| H3b | 分层工具与策略：静态/报告工具拆分、目标白名单/审批/隔离、更多外部接入 | 每个工具可单独回放/重试；不可信调用方的前置约束明确 | 发布前评价安全边界与版本影响 |
 
 Harness 模式的实现事实、与 DeepSeek Harness 模式的逐项对照及不做清单见
 `docs/harness-mode.md`；不要把“对照”写成“已等价”。
