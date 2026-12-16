@@ -3,10 +3,10 @@
 HOS-LS (HOS - Language Security) 是一款专注于 AI 生成代码安全扫描的工业级工具。
 它结合了静态分析、AI 语义分析和攻击模拟等多种技术，为开发者提供全面的代码安全保障。
 
-Version: 0.3.9.0
+Version: 0.3.9.1
 """
 
-__version__ = "0.3.9.0"
+__version__ = "0.3.9.1"
 __author__ = "HOS Team"
 __license__ = "AGPL-3.0"
 

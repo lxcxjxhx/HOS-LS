@@ -2,7 +2,7 @@ FROM python:3.11-slim
 
 LABEL maintainer="HOS Team <team@hos-ls.com>"
 LABEL description="HOS-LS: AI Generated Code Security Scanner"
-LABEL version="0.3.9.0"
+LABEL version="0.3.9.1"
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
