@@ -1,5 +1,9 @@
 # === HOS-LS .gitignore ===
 
+# Go build output
+/bin/
+/dist/
+
 # Python build and cache
 __pycache__/
 *.py[cod]
