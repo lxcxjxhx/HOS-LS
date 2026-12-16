@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/lxcxjxhx/hos-ls/internal/config"
+	"github.com/lxcxjxhx/hos-ls/internal/deps"
 	"github.com/lxcxjxhx/hos-ls/internal/domain"
 	"github.com/lxcxjxhx/hos-ls/internal/rules"
 )
@@ -148,6 +149,11 @@ func Scan(target string, cfg config.ScanConfig) (domain.ScanResult, error) {
 		}
 		findings = append(findings, rules.Scan(file.Rel, string(content))...)
 	}
+	dependencyFindings, err := deps.Scan(target, cfg)
+	if err != nil {
+		return domain.ScanResult{}, err
+	}
+	findings = append(findings, dependencyFindings...)
 	sort.SliceStable(findings, func(i, j int) bool {
 		if findings[i].Location.File != findings[j].Location.File {
 			return findings[i].Location.File < findings[j].Location.File

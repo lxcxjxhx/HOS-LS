@@ -29,6 +29,17 @@
 | ecatsl / DCAV 研究线 | `src/ecatsl/`、研发文档 | defer | 保持研究计划身份，不混入 v1 产品核心 |
 | 旧 Python 插件体系 | `src/plugins/` | drop | v1 用工具注册表/Skill 包替代，不保留双插件体系 |
 
+## P5b 验收记录（2026-12-16）
+
+- `keep` 已实现并通过自动化/黑盒证据：
+  - `scan`/严格配置/文件发现/内置规则/JSON/SARIF/Markdown：`internal/scanner`、`internal/config`、`internal/rules`、`internal/report` 测试 + `scripts/go_functional_smoke.py`。
+  - 外部 SAST adapter：`internal/sast` SARIF/Bandit JSON 解析、`not_run`/`tool_error` 测试；`audit --sast` 并入工作流，fake adapter 合并与缺失工具测试（`internal/audit/sast_integration_test.go`）；真实工具缺失时不伪装为空结果。
+  - 依赖供应链 v1 子集：`internal/deps` + `scanner.Scan` 集成 `requirements.txt`/`package.json` typosquat、弃用、未锁定版本；忽略 `node_modules` 等目录；正反例测试与 smoke 的 `dependency_scan` 检查（10/10）。
+  - AI provider/独立 verifier/baseline/diff-review/unit-review：`internal/provider`、`internal/audit` 测试与 CLI mock provider 测试；`audit --ai` 证据/行号/片段/预算/失败降级。
+  - Harness 事件/工件/哈希/inspect/resume/tools：`internal/harness` 测试 + CLI 黑盒。
+  - MCP stdio 与 Skill 包：`internal/mcp` in-memory + 真实二进制 stdio smoke；`internal/skills` 解析与加载边界测试。
+- 仍待完成：P5c 数据驱动演示视频；P6 legacy 分支冻结、移除旧 Python 产品代码、正式 tag/release 与 README/Docker/发布守卫切换。`defer/drop` 项仍保持 deferred/drop，不进入 v1 默认能力。
+
 ## v1 发布前放行条件
 - 所有 `keep` 行有可运行测试，且 PR 检查通过；
 - `defer/drop` 行不出现在 v1 默认 CLI 帮助中，不造成“已支持”误解；

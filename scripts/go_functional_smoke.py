@@ -232,6 +232,27 @@ def check_baseline_diff(binary: Path) -> str:
     return "baseline filtered unchanged finding; only added line reported"
 
 
+def check_dependency_scan(binary: Path) -> str:
+    with tempfile.TemporaryDirectory(prefix="hos-ls-deps-") as tmp:
+        target = Path(tmp)
+        (target / "requirements.txt").write_text(
+            "requests==2.31.0\nreqeusts==1.0.0\npycrypto==2.6.1\nflask\n", encoding="utf-8")
+        (target / "package.json").write_text(
+            '{\n  "dependencies": {\n    "express": "^4.18.0",\n    "exprses": "1.0.0",\n'
+            '    "request": "2.88.2",\n    "lodash": "latest"\n  }\n}\n',
+            encoding="utf-8")
+        result = run(binary, ["scan", "--static-only", "--format", "json", str(target)])
+        require(result.returncode == 0, f"dependency scan failed: {result.stderr}")
+        data = json.loads(result.stdout)
+        findings = data["findings"]
+        require(len(findings) == 6, f"expected 6 dependency findings, got {len(findings)}")
+        rules = {finding["rule_id"] for finding in findings}
+        require({"HOSDEP001", "HOSDEP002", "HOSDEP003"} <= rules, f"missing dependency rules: {rules}")
+        files = {finding["location"]["file"] for finding in findings}
+        require(files == {"requirements.txt", "package.json"}, f"unexpected dependency files: {files}")
+    return "requirements.txt + package.json: typosquat/deprecated/unpinned, safe deps skipped"
+
+
 def check_skills(binary: Path) -> str:
     result = run(binary, ["skills", "list"])
     require(result.returncode == 0, f"skills list failed: {result.stderr}")
@@ -291,6 +312,7 @@ CHECKS = [
     ("audit_static", check_audit_static),
     ("audit_ai_mock", check_audit_ai_mock),
     ("baseline_diff", check_baseline_diff),
+    ("dependency_scan", check_dependency_scan),
     ("skills_list", check_skills),
     ("mcp_stdio", check_mcp_stdio),
 ]

@@ -24,10 +24,11 @@ type ScanInput struct {
 }
 
 type AuditInput struct {
-	Target   string `json:"target" jsonschema:"file or directory inside allowed roots"`
-	Workflow string `json:"workflow" jsonschema:"unit-review or diff-review"`
-	Baseline string `json:"baseline,omitempty" jsonschema:"optional baseline JSON inside allowed roots"`
-	UseAI    bool   `json:"use_ai,omitempty" jsonschema:"run independent AI verification"`
+	Target   string   `json:"target" jsonschema:"file or directory inside allowed roots"`
+	Workflow string   `json:"workflow" jsonschema:"unit-review or diff-review"`
+	Baseline string   `json:"baseline,omitempty" jsonschema:"optional baseline JSON inside allowed roots"`
+	UseAI    bool     `json:"use_ai,omitempty" jsonschema:"run independent AI verification"`
+	SAST     []string `json:"sast,omitempty" jsonschema:"optional external SAST tools: semgrep, bandit, codeql"`
 }
 
 type InspectInput struct {
@@ -117,6 +118,7 @@ func (s *Server) handleAudit(ctx context.Context, _ *sdk.CallToolRequest, input 
 	options := audit.Options{
 		Target: resolvedTarget, Workflow: workflow, BaselinePath: baseline,
 		Model: s.cfg.AI.Model, MaxTokens: s.cfg.AI.MaxTokens, Temperature: s.cfg.AI.Temperature,
+		SASTTools: input.SAST,
 	}
 	if s.cfg.AI.TimeoutSeconds > 0 {
 		var cancel context.CancelFunc
@@ -144,6 +146,7 @@ func (s *Server) handleAudit(ctx context.Context, _ *sdk.CallToolRequest, input 
 			return engine.Run(callCtx, audit.Options{
 				Target: target, Workflow: workflowArg, BaselinePath: baselineArg,
 				Model: options.Model, MaxTokens: options.MaxTokens, Temperature: options.Temperature,
+				SASTTools: options.SASTTools,
 			})
 		},
 	})

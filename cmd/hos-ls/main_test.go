@@ -195,6 +195,10 @@ func TestAuditErrors(t *testing.T) {
 	if code != 1 || !strings.Contains(errOut, "unsupported audit workflow") {
 		t.Fatalf("unknown workflow: code=%d err=%q", code, errOut)
 	}
+	code, _, errOut = invoke("audit", "--sast", "not-a-tool", target)
+	if code != 1 || !strings.Contains(errOut, "unsupported SAST tool") {
+		t.Fatalf("unknown SAST tool: code=%d err=%q", code, errOut)
+	}
 }
 
 func TestAuditHarnessAndBaselineWrite(t *testing.T) {
