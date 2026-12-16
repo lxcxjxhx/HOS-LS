@@ -48,9 +48,10 @@ Git 会自动追加 `Signed-off-by` 行。CI 会检查每个 PR 的所有提交�
 - 提交使用 Conventional Commits 前缀（`feat:` / `fix:` / `docs:` / `chore:` / `ci:` 等）并用
   `git commit -s` 签名；
 - 一次节点一个 PR，按 `.github/PULL_REQUEST_TEMPLATE.md` 写清改动、验证与 Release 处理；
-  等待 DCO、`lint-and-test`、`security-scan` 通过后 squash 合入并删除分支；
+  等待 DCO、`Go CI` 通过后 squash 合入并删除分支；
 - 行为/文档/测试/发布说明必须同步更新；指标与成本口径遵守
-  `docs/productization-plan.md` 中的小样本与记录边界；
-- 发布使用 3 段 SemVer 包版本 + `R00F00SP00` 规范 tag（例：`0.3.11 → R00F03SP11`），
-  更新 `CHANGELOG.md` 与 `docs/releases/v<version>.md`，由 `release.yml` 校验并发布；
-- 不提交密钥、API key、运行工件（`.hos-ls/harness/`、`bench/artifacts/` 等已被忽略）。
+  `docs/release-policy.md` 与历史 `docs/productization-plan.md` 的边界说明；
+- 发布使用 3 段 SemVer 包版本 + `R00F00SP00` 规范 tag（Go 首版 `0.0.1 → R00F00SP01`），
+  版本唯一真源为 `internal/version/version.go`，更新 `CHANGELOG.md` 与
+  `docs/releases/v<version>.md`，由 `release.yml` 校验并发布；
+- 不提交密钥、API key、运行工件（`.hos-ls/runs/`、`artifacts/`、`dist/`、`bin/` 等已被忽略）。

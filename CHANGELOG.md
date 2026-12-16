@@ -6,6 +6,27 @@
 
 ## [Unreleased]
 
+## [0.0.1] - 2026-12-16
+
+### Added
+
+- Go 1.23 Harness-first 重写（`R00F00SP01`）：单二进制 CLI、严格配置、领域契约与 JSON/SARIF/Markdown 报告。
+- 确定性扫描：SQL 注入、命令注入、XSS、硬编码凭证内置规则；`requirements.txt`/`package.json` 依赖供应链检查（typosquat/弃用/未锁定）。
+- Harness 运行：仅追加 `events.jsonl`、`manifest.json`、`result.json`、sha256、`inspect`、completed 幂等 `resume`、failed 重试与 allowed roots。
+- 审计工作流：`unit-review`/`diff-review`，baseline 稳定指纹过滤，独立 AI verifier（严格 JSON/行号/片段校验、预算与 coverage），`audit --sast` 外部 SAST 适配（Semgrep/Bandit/CodeQL）。
+- MCP stdio（官方 Go SDK v1.3.1）：`security_scan`、`audit_review`、只读 `harness_inspect`；内置声明式 `security-audit` Skill。
+- 跨平台候选构建（6 目标 + checksums）、Go 功能 smoke 10/10、数据驱动演示视频脚本与 release 守卫脚本。
+
+### Changed
+
+- `main` 切换为 Go 产品；旧 Python `0.3.16` 冻结到 `legacy/python-0.3.x` 分支，历史 tag/release 不变。
+- CI/Release 切换到 `go-ci.yml` 与 Go 版本的 `release.yml`；README/Dockerfile/docker-compose 更新为 Go 构建。
+
+### Notes
+
+- 历史 Python 50 对指标与成本记录是 legacy 自测记录；Go `0.0.1` 未做同口径复测，不代表/不构成新的效果或成本承诺。
+- v1 不含旧 7-Agent、RAG/训练、动态 PoC/沙箱、远程硬件、chat/TUI/panel；这些能力保留在 legacy 分支。
+
 ## [0.3.16] - 2026-12-16
 
 ### Fixed

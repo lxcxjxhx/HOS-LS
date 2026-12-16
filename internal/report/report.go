@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/lxcxjxhx/hos-ls/internal/domain"
+	"github.com/lxcxjxhx/hos-ls/internal/version"
 )
 
 func NormalizeFormat(format string) (string, error) {
@@ -143,7 +144,7 @@ func buildSARIF(result domain.ScanResult) sarifLog {
 		Version: "2.1.0",
 		Schema:  "https://json.schemastore.org/sarif-2.1.0.json",
 		Runs: []sarifRun{{
-			Tool:    sarifTool{Driver: sarifDriver{Name: "hos-ls", Version: "0.0.1-dev", Rules: rules}},
+			Tool:    sarifTool{Driver: sarifDriver{Name: "hos-ls", Version: version.Version, Rules: rules}},
 			Results: results,
 		}},
 	}

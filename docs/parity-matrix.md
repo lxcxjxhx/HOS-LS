@@ -39,7 +39,7 @@
   - Harness 事件/工件/哈希/inspect/resume/tools：`internal/harness` 测试 + CLI 黑盒。
   - MCP stdio 与 Skill 包：`internal/mcp` in-memory + 真实二进制 stdio smoke；`internal/skills` 解析与加载边界测试。
 - P5c 数据驱动演示视频：已新增 `scripts/record_go_functional_demo.py`，从 `artifacts/go-functional-report.json` 动态生成 dashboard/poster/WebM（不硬编码检查结果）；本轮 smoke 10/10 通过并成功录制视频（本地 artifact）。
-- 仍待完成：P6 legacy 分支冻结、移除旧 Python 产品代码、正式 tag/release 与 README/Docker/发布守卫切换。`defer/drop` 项仍保持 deferred/drop，不进入 v1 默认能力。
+- P6 切流：`legacy/python-0.3.x` 已从 Python `0.3.16` 基线创建并推送；`main` 通过独立 Release PR 移除旧 Python 产品代码/测试/旧配置/旧发布脚本，切换到 Go README/Dockerfile/docker-compose、`go-ci.yml`、`release.yml` 与 `scripts/check_go_release.py`；Go 正式版本 `v0.0.1 / R00F00SP01` 的 tag/release 在切流 PR 合并后创建。`defer/drop` 项仍保持 deferred/drop，不进入 v1 默认能力。
 
 ## v1 发布前放行条件
 - 所有 `keep` 行有可运行测试，且 PR 检查通过；

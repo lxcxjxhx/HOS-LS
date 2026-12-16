@@ -1,39 +1,28 @@
-FROM python:3.11-slim
+FROM golang:1.23-alpine AS build
 
-LABEL maintainer="HOS Team <team@hos-ls.com>"
-LABEL description="HOS-LS: AI Generated Code Security Scanner"
-LABEL version="0.3.16"
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd ./cmd
+COPY internal ./internal
 
-ENV PYTHONDONTWRITEBYTECODE=1
-ENV PYTHONUNBUFFERED=1
-ENV HOS_LS_HOME=/app
-ENV HOS_LS_CACHE_DIR=/cache
-ENV HOS_LS_OUTPUT_DIR=/output
+ARG VERSION=0.0.1
+ARG COMMIT=unknown
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
+    -ldflags "-s -w -X github.com/lxcxjxhx/hos-ls/internal/version.Version=${VERSION} -X github.com/lxcxjxhx/hos-ls/internal/version.Commit=${COMMIT}" \
+    -o /out/hos-ls ./cmd/hos-ls
 
-WORKDIR /app
+FROM alpine:3.20
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    git \
-    curl \
-    && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /output /cache
+LABEL maintainer="HOS Team"
+LABEL description="HOS-LS: Go harness-first AI code audit tool"
+LABEL version="0.0.1"
 
-# Copy dependency files first for better caching
-COPY requirements.txt pyproject.toml ./
+RUN apk add --no-cache ca-certificates git && adduser -D -u 10001 hosls
+COPY --from=build /out/hos-ls /usr/local/bin/hos-ls
+USER hosls
+WORKDIR /workspace
+VOLUME ["/workspace"]
 
-# Copy source code and config
-COPY src/ ./src/
-COPY config/ ./config/
-COPY prompts/ ./prompts/
-COPY tests/ ./tests/
-
-# Install all dependencies using pip (more reliable for complex dependencies)
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt && \
-    pip install --no-cache-dir -e .
-
-VOLUME ["/output", "/cache"]
-
-ENTRYPOINT ["python", "-m", "src.cli.main"]
+ENTRYPOINT ["hos-ls"]
 CMD ["--help"]

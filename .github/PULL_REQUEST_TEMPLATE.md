@@ -13,18 +13,20 @@
 <!-- 列出实际运行的命令与结果；未运行的说明原因。 -->
 
 ```bash
-python scripts/release.py check
-python scripts/check_product_claims.py
-python -m unittest discover -s tests/unit/harness -p "test_*.py"
-python -m unittest discover -s tests/unit -p "test_release_tooling.py"
+python3 scripts/check_go_release.py check
+gofmt -l .
+go vet ./...
+go test ./...
+go test -race ./...
+python3 scripts/go_functional_smoke.py
 ```
 
 ## Release 处理
 
 - [ ] 纯文档/流程变更，不升版本
 - [ ] 升版本：从 `__` 到 `__`（类型：MAJOR / MINOR / PATCH）
-- [ ] 已更新 `changelog` 与 `docs/releases/v<version>.md`（含 `Release code：R00F00SP00`）
-- [ ] 版本元数据（`pyproject.toml` / `src/__init__.py` / README 徽章 / `Dockerfile`）已同步
+- [ ] 已更新 `CHANGELOG.md` 与 `docs/releases/v<version>.md`（含 `Release code：R00F00SP00`）
+- [ ] 版本元数据（`internal/version/version.go` / README 徽章 / `Dockerfile`）已同步
 
 ## 合并检查
 

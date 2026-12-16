@@ -1,28 +1,10 @@
-name: Go Rewrite CI
+name: Go CI
 
 on:
   push:
-    paths:
-      - 'go.mod'
-      - 'go.sum'
-      - 'cmd/**'
-      - 'internal/**'
-      - 'tests/functional/**'
-      - 'tests/fixtures/**'
-      - 'scripts/go_functional_smoke.py'
-      - 'scripts/build_go_binaries.py'
-      - '.github/workflows/go-ci.yml'
+    branches: [main]
   pull_request:
-    paths:
-      - 'go.mod'
-      - 'go.sum'
-      - 'cmd/**'
-      - 'internal/**'
-      - 'tests/functional/**'
-      - 'tests/fixtures/**'
-      - 'scripts/go_functional_smoke.py'
-      - 'scripts/build_go_binaries.py'
-      - '.github/workflows/go-ci.yml'
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -38,6 +20,8 @@ jobs:
         with:
           go-version: '1.23.x'
           cache: true
+      - name: Check release metadata and claims
+        run: python3 scripts/check_go_release.py check
       - name: Check formatting
         run: test -z "$(gofmt -l .)"
       - name: Vet
