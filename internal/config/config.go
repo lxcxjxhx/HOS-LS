@@ -82,16 +82,15 @@ func Default() Config {
 	}
 }
 
-// ResolvePath follows explicit path, HOS_LS_CONFIG_PATH, then ./hos-ls.yaml.
+// ResolvePath follows explicit path, then HOS_LS_CONFIG_PATH. During the
+// legacy Python coexistence period v1 does not auto-load ./hos-ls.yaml
+// (that file belongs to the legacy schema); the cutover phase may enable it.
 func ResolvePath(explicit string) string {
 	if strings.TrimSpace(explicit) != "" {
 		return explicit
 	}
 	if env := strings.TrimSpace(os.Getenv("HOS_LS_CONFIG_PATH")); env != "" {
 		return env
-	}
-	if _, err := os.Stat("hos-ls.yaml"); err == nil {
-		return "hos-ls.yaml"
 	}
 	return ""
 }
