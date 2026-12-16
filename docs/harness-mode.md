@@ -1,8 +1,8 @@
-# HOS-LS Harness 模式（可选架构，H1–H3a）
+# HOS-LS Harness 模式（可选架构，H1–H3b）
 
 > 更新：2026-12-16。状态：H1（可选模式/工具契约/事件日志）、H2（事件回放/安全恢复）、
-> H2b（只读工具清单/运行检查接口）与 H3a（最小 MCP stdio 工具入口）已实现。
-> 默认 `hos-ls scan` 路径不变，`--harness` 才进入本模式。
+> H2b（只读工具清单/运行检查接口）、H3a（最小 MCP stdio 工具入口）与 H3b（目标白名单/
+> 闭合参数校验）已实现。默认 `hos-ls scan` 路径不变，`--harness` 才进入本模式。
 
 ## 1. 为什么加 Harness 模式
 
@@ -118,10 +118,21 @@ python -m src.harness.mcp_server
   `ConfigManager.load()`（`hos-ls.yaml`）。
 - 只支持单连接、顺序处理；扫描执行期间会把 Python 标准输出重定向到 stderr，避免扫描器
   打印污染协议流。工具异常返回 `result.isError=true` 的文本内容，不伪装成正常完成。
-- 不支持通过 MCP 恢复/删除/任意工具调用，也没有目标目录白名单或 OS 级沙箱：进程以当前
-  用户权限读取 `target`，与既有 CLI 扫描边界一致；接入不可信调用方前需要外层隔离。
+- 不支持通过 MCP 恢复/删除/任意工具调用；目标白名单见 H3b，但仍没有 OS 级沙箱或人工审批：
+  进程以当前用户权限读取 `target`，接入不可信调用方前需要外层隔离。
 - 协议模块本身不依赖 MCP SDK，测试通过注入 handler 覆盖协议层；真实扫描的依赖/密钥校验
   由既有扫描器负责。
+
+### H3b：目标白名单与闭合参数校验
+
+- 设置环境变量 `HOS_LS_HARNESS_ALLOWED_ROOTS`（`os.pathsep` 分隔，Windows 为 `;`、POSIX 为
+  `:`）后，MCP `tools/call` 会先对 `target` 做 `expanduser().resolve()`，再要求它位于任一
+  许可根目录内；越界路径（含 `..` 穿越）在调用扫描器前返回 `isError=true` 的
+  `PermissionError`，不会触发扫描。未设置或为空时保持既有 CLI 边界，不额外限制。
+- MCP 传给扫描 handler 的是已解析的绝对路径，避免同一目标出现两种解释。
+- `ToolRegistry.execute()` 在工具 schema 声明 `additionalProperties: false` 时拒绝意外参数；
+  与 MCP 入口的参数校验形成同一约束（未知工具、缺参、多参均拒绝）。
+- 仍然没有人工审批流程或 OS 级进程隔离；白名单是调用前的前置约束，不替代沙箱。
 
 ## 4. 编程入口
 
@@ -148,7 +159,7 @@ resumed = runner.resume_scan(run.run_id, config)      # 完成态幂等；失败
 对照依据是当前安装的 DeepSeek Harness 文档（入口 profile、事件溯源 Session、工具 schema
 与程序化 `ctx.agents` API）；这里描述的是设计借鉴，不是功能等价声明。
 
-| 能力维度 | DSH 的产品化做法 | HOS-LS H1–H3a 实现 | 当前不做 / 后续节点 |
+| 能力维度 | DSH 的产品化做法 | HOS-LS H1–H3b 实现 | 当前不做 / 后续节点 |
 | --- | --- | --- | --- |
 | 入口模式 | 默认、headless、SDK、ACP 等多 profile | `scan` 默认模式保留；`--harness` / `--harness-resume`；`harness tools/inspect`；最小 MCP stdio `python -m src.harness.mcp_server` | 独立 headless/SDK profile 仍按需求评估 |
 | 工具契约 | 工具注册 + JSON 输入 schema + 执行日志 | `ToolRegistry` + `ToolSpec`；`builtin_tool_specs()` / `harness tools` / MCP `tools/list` 导出契约 | 当前仅 1 个内置工具，无第三方工具注册协议 |
@@ -156,7 +167,7 @@ resumed = runner.resume_scan(run.run_id, config)      # 完成态幂等；失败
 | 产物管理 | 会话持久化、投影、查询 | 每 run 独立目录 + manifest 摘要 + sha256 校验/恢复前校验；只读 JSON 检查 | 暂无保留期/清理策略与 SQLite 查询 |
 | 编程入口 | `ctx.agents.create()/resume()` | `run_scan()`、`resume_scan()`、`replay_run()`、`inspect_run()`；MCP `tools/call` 仅暴露 `security_scan` | 无 SDK/ACP/完整 MCP 能力集 |
 | 扩展机制 | 插件组合包与 hooks | 工具注册类与可注入 scanner | H3b 再评估分层工具与策略钩子，不先造空扩展点 |
-| 权限边界 | 工具执行前的批准/沙箱策略 | 仅本地扫描器；MCP 只接受 `security_scan(target)`，拒绝额外参数 | H3b 若接入更多工具/不可信调用方再补白名单、审批与隔离 |
+| 权限边界 | 工具执行前的批准/沙箱策略 | 仅本地扫描器；MCP 只接受 `security_scan(target)`，拒绝额外参数；可选 `HOS_LS_HARNESS_ALLOWED_ROOTS` 目标白名单与闭合 schema 校验 | H3c 若接入更多工具/不可信调用方再补审批、OS 隔离与更细策略 |
 
 ## 6. 后续节点（单独 PR）
 
@@ -166,7 +177,9 @@ resumed = runner.resume_scan(run.run_id, config)      # 完成态幂等；失败
   `builtin_tool_specs()` / `inspect_run()`；不执行工具、不修改工件。
 - **H3a（已完成）**：最小 MCP stdio 入口，暴露 `security_scan` 工具契约与调用；不支持恢复、
   任意工具或沙箱，详见上节边界。
-- **H3b（分层工具与策略）**：按扫描阶段拆出静态/报告等独立工具，并保持每个工具的幂等键
-  与失败隔离；在接入更多工具或不可信调用方前补目标白名单、人工确认/审批边界与外部隔离。
+- **H3b（已完成）**：`HOS_LS_HARNESS_ALLOWED_ROOTS` 目标根目录白名单（解析后包含检查）、
+  `ToolRegistry` 闭合 schema 拒绝意外参数，MCP 越界调用在 handler 前拒绝。
+- **H3c（分层工具与审批）**：按扫描阶段拆出静态/报告等独立工具，保持每个工具的幂等键与
+  失败隔离；若接入更多工具或不可信调用方，补人工确认/审批、更细策略与 OS 隔离。
 - **H4（发布与评测）**：为 Harness 模式补独立评测与版本说明；无样本与账单证据前，不新增
   效率/准确率承诺。

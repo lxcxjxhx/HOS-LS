@@ -149,6 +149,13 @@ class ToolRegistry:
             raise ValueError(
                 f"tool {name} missing required argument(s): {', '.join(missing)}"
             )
+        if spec.input_schema.get("additionalProperties") is False:
+            properties = spec.input_schema.get("properties", {}) or {}
+            unexpected = sorted(str(key) for key in arguments if key not in properties)
+            if unexpected:
+                raise ValueError(
+                    f"tool {name} received unexpected argument(s): {', '.join(unexpected)}"
+                )
         return spec.handler(arguments)
 
 

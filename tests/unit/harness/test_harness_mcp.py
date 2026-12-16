@@ -18,7 +18,7 @@ class McpHarnessServerTests(unittest.TestCase):
 
         def scan_handler(target):
             self.calls.append(target)
-            if target == "boom":
+            if Path(target).name == "boom":
                 raise RuntimeError("scan failed")
             return SimpleNamespace(
                 run_id="run-mcp",
@@ -26,7 +26,7 @@ class McpHarnessServerTests(unittest.TestCase):
                 manifest={"summary": {"findings": 2, "scan_status": "completed"}},
             )
 
-        self.server = McpHarnessServer(scan_handler=scan_handler)
+        self.server = McpHarnessServer(scan_handler=scan_handler, allowed_roots=())
 
     def test_initialize_and_notification(self):
         init = self.server.handle_message(
@@ -73,7 +73,7 @@ class McpHarnessServerTests(unittest.TestCase):
         payload = json.loads(result["content"][0]["text"])
         self.assertEqual(payload["run_id"], "run-mcp")
         self.assertEqual(payload["summary"]["findings"], 2)
-        self.assertEqual(self.calls, ["."])
+        self.assertEqual(self.calls, [str(Path(".").resolve())])
 
     def test_tools_call_error_returns_tool_error_content(self):
         response = self.server.handle_message(
