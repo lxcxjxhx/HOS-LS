@@ -3,17 +3,25 @@
 from .core import (
     DEFAULT_ARTIFACT_ROOT,
     SCHEMA_VERSION,
+    HarnessArtifactError,
     HarnessRun,
     HarnessRunner,
+    HarnessState,
+    StoredScanResult,
     ToolRegistry,
     ToolSpec,
+    replay_run,
 )
 
 __all__ = [
     "DEFAULT_ARTIFACT_ROOT",
     "SCHEMA_VERSION",
+    "HarnessArtifactError",
     "HarnessRun",
     "HarnessRunner",
+    "HarnessState",
+    "StoredScanResult",
     "ToolRegistry",
     "ToolSpec",
+    "replay_run",
 ]
