@@ -237,6 +237,20 @@ class ScanConfig(BaseModel):
         description="扫描优先级策略: api-first, security-first, performance-first, full-scan, custom",
     )
     priority_rules_path: str = Field(default="", description="自定义优先级规则文件路径")
+    ruleset: str = Field(default="default", description="规则集")
+    index_status: bool = Field(default=False, description="仅显示索引状态")
+    explain: bool = Field(default=False, description="显示执行计划")
+    ask: Optional[str] = Field(default=None, description="轻量对话问题")
+    focus: Optional[str] = Field(default=None, description="聚焦分析的文件或目录")
+    skip_data_update: bool = Field(default=False, description="跳过数据更新")
+    static_only: bool = Field(default=False, description="仅执行静态分析")
+    dynamic_only: bool = Field(default=False, description="仅执行动态测试")
+    generate_poc: bool = Field(default=False, description="生成 POC")
+    run_poc: bool = Field(default=False, description="执行 POC")
+    poc_only: bool = Field(default=False, description="仅生成 POC")
+    scan_ports: bool = Field(default=False, description="启用端口扫描")
+    port_whitelist: List[int] = Field(default_factory=list, description="端口白名单")
+    port_custom: List[int] = Field(default_factory=list, description="自定义端口")
 
 
 class RulesConfig(BaseModel):

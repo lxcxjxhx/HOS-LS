@@ -1645,15 +1645,82 @@ class SecurityScanner:
         return findings
 
     def _rule_analyze(self, file_info: FileInfo, ai_findings: Optional[List] = None) -> List:
-        """基于 RAG 知识库检索的漏洞检测"""
+        """基于 RAG 知识库与内置确定性规则的漏洞检测"""
         from src.core.scanner_rules import rule_analyze as _rule_analyze_func
 
-        return _rule_analyze_func(
-            file_info=file_info,
-            ai_findings=ai_findings,
-            config_debug=self.config.debug,
-            config_pure_ai=self.config.pure_ai,
-        )
+        findings = []
+        try:
+            findings.extend(
+                _rule_analyze_func(
+                    file_info=file_info,
+                    ai_findings=ai_findings,
+                    config_debug=self.config.debug,
+                    config_pure_ai=self.config.pure_ai,
+                )
+            )
+        except Exception as exc:
+            if self.config.debug:
+                console.print(f"[dim][DEBUG] RAG 规则分析失败: {exc}[/dim]")
+        findings.extend(self._builtin_rule_analyze(file_info))
+        return findings
+
+    def _builtin_rule_analyze(self, file_info: FileInfo) -> List:
+        """运行已加载的内置规则（不依赖 API/RAG 存储）。"""
+        from src.core.engine import Finding, Location, Severity
+
+        findings = []
+        try:
+            registry = self.rule_registry
+            if not registry.list_rules():
+                registry.load_builtin_rules()
+            language = file_info.language.value if file_info.language else "*"
+            rules = registry.list_rules(language=language) if language != "*" else registry.list_rules()
+            severity_map = {
+                "critical": Severity.CRITICAL,
+                "high": Severity.HIGH,
+                "medium": Severity.MEDIUM,
+                "low": Severity.LOW,
+                "info": Severity.INFO,
+            }
+            for rule in rules:
+                try:
+                    results = rule.check(Path(file_info.path))
+                except Exception as exc:
+                    if self.config.debug:
+                        console.print(
+                            f"[dim][DEBUG] 内置规则 {rule.id} 执行失败: {exc}[/dim]"
+                        )
+                    continue
+                for result in results:
+                    if getattr(result, "passed", False):
+                        continue
+                    location = getattr(result, "location", None) or {}
+                    findings.append(
+                        Finding(
+                            rule_id=result.rule_id,
+                            rule_name=result.rule_name,
+                            description=result.message or result.rule_name,
+                            severity=severity_map.get(
+                                getattr(result.severity, "value", result.severity),
+                                Severity.MEDIUM,
+                            ),
+                            location=Location(
+                                file=str(location.get("file", file_info.path)),
+                                line=int(location.get("line", 0) or 0),
+                                column=int(location.get("column", 0) or 0),
+                            ),
+                            confidence=result.confidence,
+                            message=result.message,
+                            code_snippet=result.code_snippet,
+                            fix_suggestion=result.fix_suggestion,
+                            references=result.references,
+                            metadata={"source": "builtin_rule", **result.metadata},
+                        )
+                    )
+        except Exception as exc:
+            if self.config.debug:
+                console.print(f"[dim][DEBUG] 内置规则分析失败: {exc}[/dim]")
+        return findings
 
     def _library_analyze(self, file_info: FileInfo) -> List:
         """库匹配分析文件

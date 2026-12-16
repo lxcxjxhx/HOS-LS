@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "hos-ls"
-version = "0.3.14"
+version = "0.3.15"
 description = "HOS-LS: AI生成代码安全扫描工具 - 基于LangGraph的Multi-Agent架构，支持语义搜索、两阶段扫描、CVE集成、攻击链分析和断点续传"
 authors = ["HOS Team <team@hos-ls.com>"]
 readme = "README.md"

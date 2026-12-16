@@ -61,6 +61,9 @@ All Vulnerabilities/
 # Misc cache
 .cache/
 
+# Local test/report/video artifacts (functional smoke + demo recorder)
+artifacts/
+
 # Local benchmark run artifacts (see bench/benchmark.py outputs)
 hosls-eval/
 bench/artifacts/

@@ -51,6 +51,9 @@ jobs:
       - name: Run analyzer unit tests
         run: python -m unittest discover -s tests/unit/analyzers -p "test_*.py" -v
 
+      - name: Run full functional smoke
+        run: python scripts/functional_smoke.py
+
       - name: Lint with flake8 (style - informational, non-blocking)
         run: |
           flake8 src --count --max-line-length=120 --extend-ignore=C901,E301,E402,F401,F841,E712,F541,W293,F811 --statistics || true

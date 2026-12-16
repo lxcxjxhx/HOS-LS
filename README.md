@@ -8,7 +8,7 @@
 
 <div style="margin: 8px 0;">
 
-<img src="https://img.shields.io/badge/Version-v0.3.14-blue?style=for-the-badge" />
+<img src="https://img.shields.io/badge/Version-v0.3.15-blue?style=for-the-badge" />
 <img src="https://img.shields.io/badge/Focus-AI%20Security%20Scanning-red?style=for-the-badge" />
 <img src="https://img.shields.io/badge/Type-Hybrid%20SAST%2BLLM-purple?style=for-the-badge" />
 <img src="https://img.shields.io/badge/Language-Python%203.8%2B-green?style=for-the-badge" />
@@ -251,6 +251,7 @@ python -m src.harness.mcp_server
 - 编程入口：`from src.harness import HarnessRunner, builtin_tool_specs, inspect_run, replay_run`。
 - 恢复语义：completed 校验哈希后只读返回；failed/interrupted 追加新 attempt 重试；结果已落盘但缺完成事件时直接收尾。
 - 当前只包装现有 `security_scan` 工具，不改变检测逻辑；MCP 调用可用 `HOS_LS_HARNESS_ALLOWED_ROOTS` 限制目标根目录；暂不支持 fork/压缩，分层工具与完整能力见 [Harness 模式说明](docs/harness-mode.md)。
+- 全模块实测：`python scripts/functional_smoke.py`；实际台账与演示视频见 [全功能模块测试报告](docs/testing/full-functional-test-report.md)。
 
 ---
 

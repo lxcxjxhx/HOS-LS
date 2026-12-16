@@ -6,6 +6,26 @@
 
 ## [Unreleased]
 
+## [0.3.15] - 2026-12-16
+
+### Added
+
+- 新增 `scripts/functional_smoke.py`：真实执行 CLI、静态规则扫描、HTML 报告、Harness 运行/检查/续跑、
+  MCP stdio 工具调用、依赖供应链检查与发布守卫，输出 JSON/Markdown 证据报告。
+- 新增 `scripts/record_functional_demo.py`：把真实报告渲染为独立 HTML 台账并用 Playwright 录制
+  WebM 演示视频；新增 `docs/testing/full-functional-test-report.md`。
+- CI 增加 `Run full functional smoke` 步骤。
+
+### Fixed
+
+- 修复 `analyze_files.py` 从错误模块导入 `get_token_tracker` 导致正常扫描 ImportError。
+- 补全 `ScanConfig` CLI 控制字段，修复 `--static-only`、`--skip-data-update`、`--output` 等参数崩溃或未生效；
+  `--static-only` 现在关闭 library/web/AI 分析层。
+- `SecurityScanner._rule_analyze()` 现在同时执行内置确定性规则（24 条），默认静态扫描可检出 SQL 注入、
+  命令注入、XSS、硬编码凭证等 fixture 问题。
+- 修复 `SQLInjectionRule` 因文件中存在一条安全参数化查询而跳过整个文件的漏报。
+- 修复 `--output` 报告生成调用不存在的 `generate_report`/`set_config_value` 的问题，改用 `ReportGenerator`。
+
 ## [0.3.14] - 2026-12-16
 
 ### Added
