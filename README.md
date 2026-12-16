@@ -244,7 +244,7 @@ hos-ls scan . --pure-ai --harness --harness-resume <run_id>
 hos-ls harness tools
 hos-ls harness inspect <run_id>
 
-# 最小 MCP stdio 工具入口（需外部 MCP 客户端）
+# 最小 MCP stdio 工具入口（需外部 MCP 客户端；暴露 security_scan 与只读 harness_inspect）
 python -m src.harness.mcp_server
 ```
 
