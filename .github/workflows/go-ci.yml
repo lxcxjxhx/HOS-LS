@@ -8,6 +8,7 @@ on:
       - 'cmd/**'
       - 'internal/**'
       - 'tests/functional/**'
+      - 'tests/fixtures/**'
       - '.github/workflows/go-ci.yml'
   pull_request:
     paths:
@@ -16,6 +17,7 @@ on:
       - 'cmd/**'
       - 'internal/**'
       - 'tests/functional/**'
+      - 'tests/fixtures/**'
       - '.github/workflows/go-ci.yml'
   workflow_dispatch:
 

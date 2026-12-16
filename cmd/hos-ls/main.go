@@ -6,8 +6,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/lxcxjxhx/hos-ls/internal/config"
+	"github.com/lxcxjxhx/hos-ls/internal/report"
+	"github.com/lxcxjxhx/hos-ls/internal/scanner"
 	"github.com/lxcxjxhx/hos-ls/internal/version"
 )
 
@@ -59,12 +63,15 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 	fs.Usage = func() {
 		fmt.Fprintln(fs.Output(), "Usage: hos-ls scan [--config PATH] [--static-only] [--output PATH] TARGET")
 		fmt.Fprintln(fs.Output(), "")
-		fmt.Fprintln(fs.Output(), "P1 provides the CLI contract; scan execution is implemented in P2.")
+		fmt.Fprintln(fs.Output(), "Runs deterministic built-in rules against TARGET (file or directory).")
 		fs.PrintDefaults()
 	}
-	configPath := fs.String("config", "", "path to strict hos-ls.yaml")
-	_ = fs.Bool("static-only", false, "run only deterministic static rules")
-	_ = fs.String("output", "", "write report to PATH")
+	var configPath string
+	fs.StringVar(&configPath, "config", "", "path to strict hos-ls.yaml")
+	fs.StringVar(&configPath, "c", "", "path to strict hos-ls.yaml")
+	staticOnly := fs.Bool("static-only", false, "run only deterministic static rules")
+	format := fs.String("format", "", "report format: json, sarif or markdown")
+	output := fs.String("output", "", "write report to PATH")
 
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -72,19 +79,61 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		}
 		return 2
 	}
-	if *configPath != "" {
-		if _, err := config.Load(*configPath); err != nil {
-			fmt.Fprintf(stderr, "config invalid: %v\n", err)
-			return 1
-		}
-	}
 	if fs.NArg() < 1 {
 		fmt.Fprintln(stderr, "scan requires a target path")
 		fs.Usage()
 		return 2
 	}
-	fmt.Fprintln(stderr, "scan execution is implemented in P2; run 'hos-ls scan --help' for the P1 contract")
-	return 2
+	cfg, err := config.Load(configPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "config invalid: %v\n", err)
+		return 1
+	}
+	if *staticOnly {
+		cfg.Scan.StaticOnly = true
+	}
+	// P2 only has the deterministic static layer; P3 adds cascade/AI tools.
+	formatChoice := *format
+	if formatChoice == "" && *output != "" {
+		switch strings.ToLower(filepath.Ext(*output)) {
+		case ".sarif":
+			formatChoice = "sarif"
+		case ".md", ".markdown":
+			formatChoice = "markdown"
+		case ".json":
+			formatChoice = "json"
+		}
+	}
+	if formatChoice == "" {
+		formatChoice = cfg.Report.Format
+	}
+	normalizedFormat, err := report.NormalizeFormat(formatChoice)
+	if err != nil {
+		fmt.Fprintf(stderr, "%v\n", err)
+		return 1
+	}
+	result, err := scanner.Scan(fs.Arg(0), cfg.Scan)
+	if err != nil {
+		fmt.Fprintf(stderr, "scan failed: %v\n", err)
+		return 1
+	}
+	data, err := report.Generate(result, normalizedFormat)
+	if err != nil {
+		fmt.Fprintf(stderr, "report failed: %v\n", err)
+		return 1
+	}
+	if *output == "" {
+		_, _ = stdout.Write(data)
+		if len(data) > 0 && data[len(data)-1] != '\n' {
+			fmt.Fprintln(stdout)
+		}
+		return 0
+	}
+	if err := os.WriteFile(*output, data, 0o644); err != nil {
+		fmt.Fprintf(stderr, "write report: %v\n", err)
+		return 1
+	}
+	return 0
 }
 
 func runHarness(args []string, stdout, stderr io.Writer) int {
