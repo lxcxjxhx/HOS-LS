@@ -127,3 +127,20 @@ PR 与发布必须通过：
 
 当前会话未找到可安装的发布管理专用 skill；本规范以上述公开规范和仓库现状为准，并在
 `scripts/release.py` 中固化为可执行检查。
+
+## 9. R00F00SP01 Go 重写与 legacy 迁移
+
+- **节点编号**：`R00F00SP01` 是 Go Harness-first 重写的统一工作节点编号；P0 为文档/调研
+  PR，不修改旧 Python 版本、不创建 tag。Go 首个正式发布版本与 package/tag 映射在 parity
+  验收和 P1/P5 ADR 中确认；legacy `0.3.x` 仅保留关键安全修复。
+- **Go 质量门禁**（P1 起）：`gofmt -l` 无输出、`go vet ./...`、`go test ./...`、
+  Linux `go test -race ./...`、功能 smoke、产品口径/发布元数据守卫、DCO、PR 模板；
+  外部工具缺失必须记录为 `not_run`，不得伪装为“无发现”。
+- **构建与发布**：P5 提供跨平台 Go 二进制与 checksums；P6 完成 legacy 切换后才按本规范创建
+  Go 正式 tag/GitHub Release。历史 Python tag/release 不改写、不移动。
+- **Legacy 退出**：P6 前从 `v0.3.16` 基线创建 `legacy/python-0.3.x` 冻结分支；通过独立 PR
+  从 `main` 移除旧 Python 产品代码/测试/旧发布脚本，并同步 README、Dockerfile、release
+  workflow 与 claims 守卫。legacy 分支不再新增功能。
+- 具体计划、调研与取舍分别见 [rewrite-plan.md](rewrite-plan.md)、
+  [rewrite-research.md](rewrite-research.md)、[parity-matrix.md](parity-matrix.md) 与
+  [ADR 0001](adr/0001-go-runtime.md)。

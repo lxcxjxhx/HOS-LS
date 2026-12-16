@@ -20,6 +20,8 @@
 
 **简体中文** · 面向 AI 生成代码的「静态规则 + 大模型多智能体」混合漏洞扫描系统
 
+> **R00F00SP01 重写状态**：当前 `main` 仍为 legacy Python `0.3.16`；Go Harness-first AI 代码审计工具已完成调研并进入分阶段重写。规划见 [重写计划](docs/rewrite-plan.md)、[调研记录](docs/rewrite-research.md)、[parity 矩阵](docs/parity-matrix.md) 与 [Go 运行时 ADR](docs/adr/0001-go-runtime.md)。旧 Python 基线在 v1 切换前保持可运行，切换后冻结到 legacy 分支。
+
 </div>
 
 ---

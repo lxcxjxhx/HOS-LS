@@ -1,5 +1,10 @@
 # HOS-LS Harness 模式（可选架构，H1–H3c）
 
+> **v1 重写说明（R00F00SP01）**：本文记录的是 legacy Python `0.3.x` 的可选 Harness 实现事实；
+> Go v1 将以 Harness-first 重写核心，设计、范围与迁移见
+> [rewrite-plan.md](rewrite-plan.md)、[parity-matrix.md](parity-matrix.md) 与
+> [rewrite-research.md](rewrite-research.md)。旧 H1–H3c 工件/API 是参考基线，不承诺跨版本互读。
+>
 > 更新：2026-12-16。状态：H1（可选模式/工具契约/事件日志）、H2（事件回放/安全恢复）、
 > H2b（只读工具清单/运行检查接口）、H3a（最小 MCP stdio 工具入口）、H3b（目标白名单/
 > 闭合参数校验）与 H3c（MCP 只读 `harness_inspect` 工具）已实现。
