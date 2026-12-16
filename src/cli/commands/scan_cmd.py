@@ -4,6 +4,7 @@ HOS-LS 的主要扫描入口命令。
 """
 
 import click
+from pathlib import Path
 
 from src.core.config import ConfigManager
 from src.cli.main import cli, console
@@ -196,8 +197,7 @@ def _apply_scan_args(config, kwargs):
     if kwargs.get('priority_rules'):
         config.scan.priority_rules_path = kwargs['priority_rules']
     if kwargs.get('output'):
-        from src.core import config as cfg
-        cfg.set_config_value(config, 'report.output_file', kwargs['output'])
+        config.report.output = kwargs['output']
     if kwargs.get('ruleset'):
         config.scan.ruleset = kwargs['ruleset']
 
@@ -246,8 +246,14 @@ def _run_scan(
         result = scanner.scan_sync(target)
 
     if output:
-        from src.reporting.generator import generate_report
-        generate_report(result, output)
+        from src.reporting.generator import ReportGenerator
+
+        fmt = Path(output).suffix.lstrip(".").lower()
+        if fmt == "md":
+            fmt = "markdown"
+        if fmt not in ("json", "html", "markdown", "sarif"):
+            fmt = config.report.format
+        ReportGenerator(config).generate([result], output, format=fmt)
 
     if not config.quiet:
         console.print("\n[bold green]✓ 扫描完成[/bold green]")

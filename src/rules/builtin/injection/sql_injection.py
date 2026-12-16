@@ -152,11 +152,7 @@ class SQLInjectionRule(BaseRule):
 
         lines = content.split("\n")
 
-        # 首先检查是否是安全的参数化查询
-        for safe_pattern in self._compiled_safe_patterns:
-            # 如果匹配到安全模式，跳过该行的检测
-            for match in safe_pattern.finditer(content):
-                return []  # 整个文件使用参数化查询，跳过
+        # 安全参数化查询按行在下方过滤；不能因文件中出现一处安全查询就跳过整个文件。
 
         # 检测危险模式
         for pattern, description in self._dangerous_patterns:

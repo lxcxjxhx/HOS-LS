@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from rich.console import Console
 
 from src.ai.models import AnalysisContext, SecurityAnalysisResult, VulnerabilityFinding
-from src.ai.client import get_token_tracker
+from src.ai.token_tracker import get_token_tracker
 from src.ai.cost_estimator import get_cost_estimator
 from src.core.config import Config
 from src.core.engine import Finding, Location, Severity
@@ -1013,9 +1013,13 @@ async def analyze_files(scanner, files):
 
             # 获取文件类型配置
             file_type = file_info.language.value if file_info.language else "unknown"
-            analysis_config = file_type_analysis_config.get(
-                file_type, file_type_analysis_config["unknown"]
+            analysis_config = dict(
+                file_type_analysis_config.get(
+                    file_type, file_type_analysis_config["unknown"]
+                )
             )
+            if getattr(scanner.config.scan, "static_only", False):
+                analysis_config.update({"library": False, "web": False, "ai": False})
 
             if scanner.config.debug:
                 console.print(f"[dim][DEBUG] 文件类型: {file_type}, 分析配置: {analysis_config}[/dim]")
