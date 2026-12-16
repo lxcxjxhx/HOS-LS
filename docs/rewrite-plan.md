@@ -1,6 +1,6 @@
 # R00F00SP01：HOS-LS Go Harness-first 重写计划
 
-> 更新：2026-12-16。状态：P0–P5c 已实现；P6 legacy 分支已冻结（`legacy/python-0.3.x` → Python `0.3.16`），`main` 已切换为 Go 产品，`v0.0.1 / R00F00SP01` 发布切流 PR 处理中；正式 tag/release 在合并后创建。
+> 更新：2026-12-16。状态：P0–P6 全部实现；`main` 已切换为 Go 产品（`v0.0.1`）；`R00F00SP01` annotated tag 与 GitHub Release 已发布（6 平台二进制、checksums、演示视频与 poster）；`legacy/python-0.3.x` 冻结于 Python `0.3.16`。
 > 节点标识：`R00F00SP01`。原 Python 版本 `0.3.16 / R00F03SP16` 保留为 legacy 基线；本文件不改变既有指标与成本口径。
 
 ## 1. 重写目标
@@ -102,7 +102,7 @@ docs/rewrite-plan.md docs/rewrite-research.md docs/parity-matrix.md docs/adr/000
 | P5a | 跨平台候选构建（linux/darwin/windows x amd64/arm64）、checksums、Go 功能 smoke（CLI/静态/报告/Harness/audit/mock AI/baseline/skills/MCP） | 6 平台交叉编译成功；smoke 9/9；`go-release.yml` workflow_dispatch 仅上传候选工件 | 不创建 tag/release |
 | P5b | parity 收口：`requirements.txt`/`package.json` 依赖供应链检查（typosquat/弃用/未锁定）；外部 SAST 并入 `audit --sast`（Semgrep/Bandit/CodeQL，`not_run`/`tool_error` 不伪装）；coverage 记录 sast 状态 | 依赖正反例/忽略 node_modules/行号；audit fake SAST 合并与 `not_run` 测试；功能 smoke 10/10 | 不发布 tag |
 | P5c | 数据驱动演示视频（消费真实 smoke 报告，无硬编码）；parity 矩阵最终复核 | 已实现：`scripts/record_go_functional_demo.py` 从 `artifacts/go-functional-report.json` 动态渲染 dashboard/poster 并录制 webm；本轮 10/10 checks 实跑 | parity 未过不建正式 tag |
-| P6 | 建立 `legacy/python-0.3.x` 冻结分支；删除 main 上旧 Python 源码/测试/旧发布脚本；切换 README/Docker/release/claims 守卫；Go `0.0.1 / R00F00SP01` 正式发布 | 切流 PR：`legacy/python-0.3.x` 指向 Python `0.3.16`；main 仅保留 Go 产品；`check_go_release.py`/Go CI/Go release workflow 已切换 | Go 首个正式版本 v0.0.1 / R00F00SP01；历史 tag/release 不改写 |
+| P6 | 建立 `legacy/python-0.3.x` 冻结分支；删除 main 上旧 Python 源码/测试/旧发布脚本；切换 README/Docker/release/claims 守卫；Go `0.0.1 / R00F00SP01` 正式发布 | 已完成：legacy 分支指向 Python `0.3.16`；main 仅保留 Go 产品；`check_go_release.py`/Go CI/Go release workflow 已切换；tag `R00F00SP01` 与 GitHub Release 已发布，资产含 6 平台二进制、checksums、video、poster | Go 首个正式版本 v0.0.1 / R00F00SP01；历史 tag/release 不改写 |
 
 每个节点独立分支/PR；Conventional Commits；DCO `-s`；合并后删除分支。Go 门禁：`gofmt -l` 无输出、`go vet ./...`、`go test ./...`、Linux `go test -race ./...`；新增依赖需锁版本并说明原因。
 
