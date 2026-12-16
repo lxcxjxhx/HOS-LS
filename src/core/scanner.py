@@ -102,13 +102,6 @@ class SecurityScanner:
         except ImportError:
             AIAnalyzer = None
         try:
-            from src.ai.local_semantic_analyzer import get_local_analyzer
-        except ImportError:
-
-            def get_local_analyzer(*args, **kwargs):
-                return None
-
-        try:
             from src.ai.priority_evaluator import get_ai_priority_evaluator
         except ImportError:
 
@@ -129,7 +122,6 @@ class SecurityScanner:
         self.ast_analyzer = ASTAnalyzer()
         self.cst_analyzer = CSTAnalyzer()
         self.ai_analyzer: Optional[Any] = None
-        self.local_analyzer = get_local_analyzer()  # 本地语义分析器
         self.library_matcher = get_library_matcher()  # 库匹配器
         self.priority_evaluator: Optional[Any] = None
         self.web_searcher: Optional[Any] = None
@@ -1661,27 +1653,6 @@ class SecurityScanner:
             ai_findings=ai_findings,
             config_debug=self.config.debug,
             config_pure_ai=self.config.pure_ai,
-        )
-
-    def _semantic_analyze(self, file_info: FileInfo) -> List:
-        """本地语义分析文件 (委托给 scanner_analyze.semantic_analyze)
-
-        Args:
-            file_info: 文件信息
-
-        Returns:
-            发现的安全问题列表
-        """
-        try:
-            from src.core.scanner_analyze import semantic_analyze as _semantic_analyze
-        except (ImportError, SyntaxError) as exc:
-            logger.warning("Local semantic analysis is unavailable: %s", exc)
-            return []
-
-        return _semantic_analyze(
-            file_info=file_info,
-            local_analyzer=self.local_analyzer,
-            config_debug=self.config.debug,
         )
 
     def _library_analyze(self, file_info: FileInfo) -> List:
