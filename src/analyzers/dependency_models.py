@@ -55,38 +55,134 @@ class WarningType(Enum):
     DEPRECATED = "deprecated"  # 已弃用
 
 
-# 常见高价值包的名称，用于检测名称抢注（typosquatting）
+# 常见高价值包的名称，用于检测名称抢注（typosquatting）。
+# 数据是人工维护的常见包批次；表不全只会漏报，不会把未收录的正常包名当成合法基线。
+# 注意：已弃用/停止维护的包只放在 _DEPRECATED_PACKAGES，不放进此表。
 _WELL_KNOWN_PACKAGES: Dict[str, List[str]] = {
     "PyPI": [
-        "requests", "flask", "django", "numpy", "pandas", "scipy",
-        "boto3", "urllib3", "setuptools", "pip", "wheel", "six",
-        "python-dateutil", "pyyaml", "cryptography", "paramiko",
-        "sqlalchemy", "celery", "redis", "pytest", "matplotlib",
+        # Web / HTTP
+        "requests", "urllib3", "flask", "django", "fastapi", "starlette",
+        "uvicorn", "gunicorn", "werkzeug", "jinja2", "markupsafe",
+        "aiohttp", "httpx", "requests-oauthlib", "oauthlib", "authlib",
+        "python-jose", "pyjwt", "passlib", "bcrypt", "cryptography",
+        "pyopenssl", "certifi", "charset-normalizer", "idna", "paramiko",
+        "fabric", "beautifulsoup4", "lxml", "html5lib", "selenium",
+        "playwright", "scrapy",
+        # Data / science / AI
+        "numpy", "pandas", "scipy", "matplotlib", "seaborn", "plotly",
+        "dash", "streamlit", "gradio", "scikit-learn", "scikit-image",
+        "statsmodels", "networkx", "sympy", "openpyxl", "xlsxwriter",
+        "pyarrow", "polars", "duckdb", "pillow", "imageio",
+        "opencv-python", "torch", "torchvision", "tensorflow", "keras",
+        "transformers", "datasets", "accelerate", "huggingface-hub",
+        "tokenizers", "safetensors", "openai", "anthropic", "tiktoken",
+        "langchain", "langchain-core", "langchain-community",
+        "langchain-openai", "langgraph", "llama-index", "chromadb",
+        "faiss-cpu", "dspy", "langsmith",
+        # Storage / messaging / cloud
+        "sqlalchemy", "alembic", "psycopg2-binary", "psycopg", "pymysql",
+        "pymongo", "motor", "asyncpg", "aiosqlite", "peewee", "sqlmodel",
+        "boto3", "botocore", "aiobotocore", "google-cloud-storage",
+        "azure-storage-blob", "minio", "redis", "celery", "pika",
+        "dramatiq", "rq", "kafka-python", "confluent-kafka", "docker",
+        "kubernetes", "gitpython",
+        # Tooling / testing / docs
+        "setuptools", "pip", "wheel", "pytest", "pytest-asyncio",
+        "pytest-cov", "pytest-mock", "pytest-xdist", "coverage",
+        "hypothesis", "tox", "nox", "pre-commit", "virtualenv", "pipenv",
+        "poetry", "build", "twine", "black", "flake8", "ruff", "mypy",
+        "isort", "pylint", "bandit", "safety", "pip-audit", "responses",
+        "requests-mock", "faker", "freezegun", "sphinx", "mkdocs",
+        "mkdocs-material", "jupyter", "notebook", "ipython", "ipykernel",
+        "nbconvert", "nbformat",
+        # Utility / config
+        "pydantic", "pydantic-settings", "python-dotenv", "click",
+        "typer", "rich", "tqdm", "six", "pyyaml", "python-dateutil",
+        "pytz", "tzdata", "attrs", "cattrs", "packaging",
+        "typing-extensions", "importlib-metadata", "more-itertools",
+        "toolz", "joblib", "colorama", "termcolor", "sqlparse",
+        "websockets", "grpcio", "protobuf", "msgpack", "orjson", "ujson",
+        "simplejson", "toml", "tomli", "tomlkit", "ruamel-yaml",
     ],
     "npm": [
-        "react", "express", "lodash", "axios", "moment", "chalk",
-        "webpack", "babel", "typescript", "eslint", "prettier",
-        "next", "vue", "angular", "jquery", "bootstrap", "commander",
-        "debug", "uuid", "dotenv", "cors", "mongoose", "socket.io",
+        # UI / frameworks
+        "react", "react-dom", "react-router", "react-router-dom",
+        "react-redux", "@reduxjs/toolkit", "redux", "mobx", "zustand",
+        "next", "nuxt", "vue", "vue-router", "angular", "jquery",
+        "bootstrap", "tailwindcss", "postcss", "autoprefixer", "sass",
+        "less", "styled-components", "@emotion/react", "framer-motion",
+        "classnames", "core-js", "regenerator-runtime", "rxjs", "immer",
+        # Server / API
+        "express", "koa", "fastify", "body-parser", "cookie-parser",
+        "cors", "helmet", "morgan", "jsonwebtoken", "passport", "bcrypt",
+        "bcryptjs", "mongoose", "mongodb", "pg", "mysql2", "sqlite3",
+        "prisma", "@prisma/client", "sequelize", "typeorm", "knex",
+        "redis", "ioredis", "socket.io", "ws", "graphql", "apollo-server",
+        "@apollo/client", "express-graphql", "ajv", "joi", "yup", "zod",
+        "nanoid", "validator",
+        # Build / tooling / testing
+        "lodash", "lodash-es", "axios", "webpack", "webpack-cli",
+        "vite", "esbuild", "typescript", "ts-node", "tsx", "tslib",
+        "eslint", "prettier", "jest", "vitest", "mocha", "chai",
+        "cypress", "@playwright/test", "puppeteer", "playwright",
+        "storybook", "@storybook/react", "nodemon", "concurrently",
+        "cross-env", "rimraf", "glob", "minimist", "yargs", "inquirer",
+        "ora", "chokidar", "fs-extra",
+        # Misc
+        "chalk", "commander", "debug", "dotenv", "moment", "dayjs",
+        "date-fns", "luxon", "uuid", "sharp", "canvas", "openai",
+        "langchain", "@langchain/core", "@babel/core",
+        "@babel/preset-env", "@babel/runtime",
     ],
     "Maven": [
-        "spring-boot", "spring-core", "spring-web", "jackson-databind",
-        "log4j", "slf4j", "commons-io", "commons-lang3", "guava",
-        "junit", "mockito", "hibernate-core", "lombok", "fastjson",
+        "org.springframework:spring-core", "org.springframework:spring-web",
+        "org.springframework:spring-webmvc", "org.springframework:spring-context",
+        "org.springframework.boot:spring-boot",
+        "org.springframework.boot:spring-boot-starter-web",
+        "org.springframework.boot:spring-boot-starter-security",
+        "org.springframework.boot:spring-boot-starter-data-jpa",
+        "org.springframework.boot:spring-boot-starter-test",
+        "org.springframework.security:spring-security-core",
+        "com.google.guava:guava", "org.slf4j:slf4j-api",
+        "org.slf4j:slf4j-simple", "junit:junit",
+        "org.junit.jupiter:junit-jupiter",
+        "org.junit.jupiter:junit-jupiter-api",
+        "org.apache.commons:commons-lang3",
+        "org.apache.commons:commons-collections4",
+        "commons-io:commons-io",
+        "com.fasterxml.jackson.core:jackson-databind",
+        "com.fasterxml.jackson.core:jackson-core",
+        "com.fasterxml.jackson.core:jackson-annotations",
+        "org.apache.logging.log4j:log4j-core",
+        "org.mockito:mockito-core",
+        "org.hibernate.orm:hibernate-core",
+        "org.projectlombok:lombok",
+        "org.apache.httpcomponents:httpclient",
+        "com.google.code.gson:gson", "com.alibaba:fastjson",
+        "com.alibaba.fastjson2:fastjson2", "org.yaml:snakeyaml",
+        "org.jsoup:jsoup", "com.squareup.okhttp3:okhttp",
+        "com.squareup.retrofit2:retrofit",
+        "org.testcontainers:junit-jupiter", "com.h2database:h2",
+        "org.postgresql:postgresql", "io.netty:netty-all",
+        "io.projectreactor:reactor-core",
+        "org.jetbrains.kotlin:kotlin-stdlib",
     ],
 }
 
-# 已知的停止维护包
+# 已知的停止维护/已弃用包（只做名称命中，不做 typosquat 相似度判断）
 _DEPRECATED_PACKAGES: Dict[str, Set[str]] = {
     "PyPI": {
         "django-appconf", "django-contrib-comments", "easy-thumbnails",
-        "flask-scripts", "nose", "optparse", "pbr",
+        "flask-scripts", "nose", "optparse", "pbr", "distribute",
+        "pycrypto", "sklearn", "mock", "imp", "enum34", "typing",
+        "configparser", "argparse", "pathlib2", "subprocess32", "futures",
     },
     "npm": {
         "request", "left-pad", "coffee-script", "gulp-util",
-        "babel-polyfill", "uuid-v4", "node-uuid",
+        "babel-polyfill", "uuid-v4", "node-uuid", "tslint", "node-sass",
+        "nomnom",
     },
-    "Maven": set(),
+    "Maven": {"org.hibernate:hibernate-core"},
 }
 
 

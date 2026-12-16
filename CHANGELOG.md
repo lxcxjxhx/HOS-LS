@@ -6,6 +6,19 @@
 
 ## [Unreleased]
 
+## [0.3.14] - 2026-12-16
+
+### Added
+
+- 扩充并统一供应链依赖目录（issue #70）：PyPI 179、npm 116、Maven 40 个常见包/坐标，
+  作为 typosquat 基线；弃用包表同步补充并集中到 `dependency_models.py`。
+- 相邻字符换位检测：`requests → reqeusts` 这类 Levenshtein 距离为 2 的典型抢注变体现在可报出。
+
+### Changed
+
+- `dependency_chain_analyzer.py` 改为复用 `dependency_models.py` 的共享目录，移除重复表定义。
+- CI 的 analyzer 单测步骤覆盖 `dependency_models` 与 `dependency_catalog`。
+
 ## [0.3.13] - 2026-12-16
 
 ### Fixed
