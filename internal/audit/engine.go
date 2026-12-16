@@ -8,12 +8,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/lxcxjxhx/hos-ls/internal/config"
 	"github.com/lxcxjxhx/hos-ls/internal/domain"
 	"github.com/lxcxjxhx/hos-ls/internal/provider"
+	"github.com/lxcxjxhx/hos-ls/internal/sast"
 	"github.com/lxcxjxhx/hos-ls/internal/scanner"
 )
 
@@ -24,12 +26,14 @@ type Options struct {
 	Model        string
 	MaxTokens    int
 	Temperature  float64
+	SASTTools    []string
 }
 
 type Engine struct {
 	Provider provider.Provider
 	ScanCfg  config.ScanConfig
 	AuditCfg config.AuditConfig
+	SAST     *sast.Adapter
 	Now      func() time.Time
 }
 
@@ -61,10 +65,48 @@ func (e *Engine) Run(ctx context.Context, opts Options) (domain.ScanResult, erro
 		return domain.ScanResult{}, err
 	}
 	coverage := map[string]any{
-		"workflow":         workflow,
-		"ai_enabled":       e.Provider != nil,
-		"candidates_total": len(result.Findings),
+		"workflow":   workflow,
+		"ai_enabled": e.Provider != nil,
 	}
+	if len(opts.SASTTools) > 0 {
+		adapter := e.SAST
+		if adapter == nil {
+			adapter = sast.NewAdapter()
+		}
+		statuses := map[string]any{}
+		errorsMap := map[string]any{}
+		counts := map[string]any{}
+		for _, rawTool := range opts.SASTTools {
+			tool := strings.ToLower(strings.TrimSpace(rawTool))
+			if tool == "" {
+				continue
+			}
+			sastResult := adapter.Run(ctx, tool, opts.Target)
+			statuses[tool] = sastResult.Status
+			if sastResult.Error != "" {
+				errorsMap[tool] = sastResult.Error
+			}
+			if sastResult.Status == sast.StatusCompleted {
+				result.Findings = append(result.Findings, sastResult.Findings...)
+				counts[tool] = len(sastResult.Findings)
+			}
+		}
+		coverage["sast_status"] = statuses
+		coverage["sast_findings"] = counts
+		if len(errorsMap) > 0 {
+			coverage["sast_errors"] = errorsMap
+		}
+		sort.SliceStable(result.Findings, func(i, j int) bool {
+			if result.Findings[i].Location.File != result.Findings[j].Location.File {
+				return result.Findings[i].Location.File < result.Findings[j].Location.File
+			}
+			if result.Findings[i].Location.Line != result.Findings[j].Location.Line {
+				return result.Findings[i].Location.Line < result.Findings[j].Location.Line
+			}
+			return result.Findings[i].RuleID < result.Findings[j].RuleID
+		})
+	}
+	coverage["candidates_total"] = len(result.Findings)
 	if opts.BaselinePath != "" {
 		baseline, err := LoadBaseline(opts.BaselinePath)
 		if err != nil {

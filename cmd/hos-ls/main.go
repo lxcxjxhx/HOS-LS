@@ -182,13 +182,14 @@ func runAudit(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(fs.Output(), "Runs candidate scan + optional independent AI verification under the harness contract.")
 		fs.PrintDefaults()
 	}
-	var configPath, workflow, baselinePath, writeBaseline, format, output, harnessDir string
+	var configPath, workflow, baselinePath, writeBaseline, format, output, harnessDir, sastList string
 	var useAI, useHarness bool
 	fs.StringVar(&configPath, "config", "", "path to strict hos-ls.yaml")
 	fs.StringVar(&configPath, "c", "", "path to strict hos-ls.yaml")
 	fs.StringVar(&workflow, "workflow", "", "audit workflow: unit-review or diff-review")
 	fs.StringVar(&baselinePath, "baseline", "", "baseline JSON for diff-review filtering")
 	fs.StringVar(&writeBaseline, "write-baseline", "", "write current findings baseline to PATH")
+	fs.StringVar(&sastList, "sast", "", "comma-separated external SAST tools: semgrep,bandit,codeql")
 	fs.BoolVar(&useAI, "ai", false, "run independent AI verification (requires configured provider)")
 	fs.BoolVar(&useHarness, "harness", false, "record the audit as a harness run")
 	fs.StringVar(&harnessDir, "harness-dir", "", "harness runs directory (default: config harness.dir)")
@@ -244,10 +245,27 @@ func runAudit(args []string, stdout, stderr io.Writer) int {
 	if useAI {
 		prov = provider.NewOpenAI(cfg.AI.BaseURL, cfg.AI.APIKey, cfg.AI.Model)
 	}
+	sastTools := make([]string, 0)
+	if strings.TrimSpace(sastList) != "" {
+		for _, raw := range strings.Split(sastList, ",") {
+			tool := strings.ToLower(strings.TrimSpace(raw))
+			if tool == "" {
+				continue
+			}
+			switch tool {
+			case "semgrep", "bandit", "codeql":
+				sastTools = append(sastTools, tool)
+			default:
+				fmt.Fprintf(stderr, "unsupported SAST tool %q\n", tool)
+				return 1
+			}
+		}
+	}
 	engine := audit.New(prov, cfg.Scan, cfg.Audit)
 	opts := audit.Options{
 		Target: fs.Arg(0), Workflow: workflow, BaselinePath: baselinePath,
 		Model: cfg.AI.Model, MaxTokens: cfg.AI.MaxTokens, Temperature: cfg.AI.Temperature,
+		SASTTools: sastTools,
 	}
 	ctx := context.Background()
 	var cancel context.CancelFunc
@@ -282,6 +300,7 @@ func runAudit(args []string, stdout, stderr io.Writer) int {
 				return engine.Run(ctx, audit.Options{
 					Target: target, Workflow: workflowArg, BaselinePath: baselineArg,
 					Model: opts.Model, MaxTokens: opts.MaxTokens, Temperature: opts.Temperature,
+					SASTTools: opts.SASTTools,
 				})
 			},
 		})
