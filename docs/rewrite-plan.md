@@ -1,6 +1,6 @@
 # R00F00SP01：HOS-LS Go Harness-first 重写计划
 
-> 更新：2026-12-16。状态：P0 调研/规划、P1 Go 骨架/严格配置与 CI、P2 静态扫描/内置规则/报告、P3a Harness 核心、P3b 只读工具/外部 SAST 适配/AI provider、P3c 独立 verifier/unit-review/diff-review/baseline 已实现；P4 MCP/Skill 待推进。
+> 更新：2026-12-16。状态：P0 调研/规划、P1 Go 骨架/严格配置与 CI、P2 静态扫描/内置规则/报告、P3a–P3c Harness/工具/外部 SAST/AI/provider、独立 verifier 与工作流/baseline、P4 MCP stdio/Skill 包已实现；P5 打包/功能测试/演示视频待推进。
 > 节点标识：`R00F00SP01`。原 Python 版本 `0.3.16 / R00F03SP16` 保留为 legacy 基线；本文件不改变既有指标与成本口径。
 
 ## 1. 重写目标
@@ -98,7 +98,7 @@ docs/rewrite-plan.md docs/rewrite-research.md docs/parity-matrix.md docs/adr/000
 | P3a | Harness 事件/工件/哈希/inspect/completed 幂等 resume/failed 重试；`security_scan` 工具注册与 allowed roots 策略 | 损坏/缺失/非法 run id/越界/失败重试测试；`scan --harness` 与 `harness inspect|resume|tools` | 不发布 tag |
 | P3b | 只读 `fs_list`/`fs_read`/`grep` 工具；外部 SAST（Semgrep/Bandit/CodeQL）adapter；OpenAI 兼容 HTTP provider + 本地 mock 测试 | 越界/坏参数/二进制跳过；工具缺失 `not_run`、超时/坏输出 `tool_error`；SARIF/Bandit JSON 解析；provider HTTP/错误/取消测试 | 不发布 tag |
 | P3c | 独立 verifier、diff-review/unit-review 工作流、baseline | 已实现：独立消息上下文、严格 JSON/行号/片段校验、预算/失败降级、稳定指纹基线过滤；`audit` CLI 支持 `--ai`/`--harness`/`--baseline`/`--write-baseline` | 不发布 tag |
-| P4 | MCP 工具与协议、allowed roots、闭合 schema、内置 Skill 包、安全边界测试 | MCP stdout 纯净、密钥脱敏 | 不发布 tag |
+| P4 | MCP stdio（官方 Go SDK v1.3.1，Go 1.23 兼容）、`security_scan`/`audit_review`/只读 `harness_inspect`、闭合 schema、allowed roots、内置 `security-audit` Skill 包 | MCP 工具列表/调用/越界拒绝/额外参数拒绝/只读 inspect/真实 stdio JSON-RPC smoke | 不发布 tag |
 | P5 | 打包矩阵、checksums、Go 功能 smoke、数据驱动视频；parity 验收 | 候选构建；无硬编码演示 | parity 未过不建正式 tag |
 | P6 | 建立 legacy 冻结分支；删除 main 上旧 Python 源码/测试/旧发布脚本；切换 README/Docker/release/claims 守卫；正式发布 | 全量功能 smoke + parity 验收 + release metadata | Go 首个正式版本；历史 tag/release 不改写 |
 

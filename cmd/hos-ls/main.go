@@ -16,9 +16,11 @@ import (
 	"github.com/lxcxjxhx/hos-ls/internal/config"
 	"github.com/lxcxjxhx/hos-ls/internal/domain"
 	"github.com/lxcxjxhx/hos-ls/internal/harness"
+	mcpserver "github.com/lxcxjxhx/hos-ls/internal/mcp"
 	"github.com/lxcxjxhx/hos-ls/internal/provider"
 	"github.com/lxcxjxhx/hos-ls/internal/report"
 	"github.com/lxcxjxhx/hos-ls/internal/scanner"
+	"github.com/lxcxjxhx/hos-ls/internal/skills"
 	"github.com/lxcxjxhx/hos-ls/internal/version"
 )
 
@@ -44,6 +46,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runAudit(args[1:], stdout, stderr)
 	case "harness":
 		return runHarness(args[1:], stdout, stderr)
+	case "mcp":
+		return runMCP(args[1:], stdout, stderr)
+	case "skills":
+		return runSkills(args[1:], stdout, stderr)
 	case "config":
 		return runConfig(args[1:], stdout, stderr)
 	default:
@@ -63,6 +69,8 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  scan                scan a target with deterministic static rules (optional --harness)")
 	fmt.Fprintln(w, "  audit               run unit-review/diff-review workflow (optional --ai verification)")
 	fmt.Fprintln(w, "  harness             inspect/replay/resume harness artifacts")
+	fmt.Fprintln(w, "  mcp serve           run the MCP stdio server")
+	fmt.Fprintln(w, "  skills list         list built-in declarative audit skills")
 	fmt.Fprintln(w, "  config validate     validate strict YAML configuration")
 	fmt.Fprintln(w, "  help                show this help")
 }
@@ -327,6 +335,66 @@ func runAudit(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "write report: %v\n", err)
 		return 1
 	}
+	return 0
+}
+
+func runMCP(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
+		fmt.Fprintln(stdout, "Usage: hos-ls mcp serve [--config PATH] [--harness-dir DIR]")
+		fmt.Fprintln(stdout, "Runs a stdio MCP server exposing security_scan, audit_review and read-only harness_inspect.")
+		return 0
+	}
+	if args[0] != "serve" {
+		fmt.Fprintf(stderr, "unknown mcp command %q\n", args[0])
+		return 2
+	}
+	fs := flag.NewFlagSet("mcp serve", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	var configPath, harnessDir string
+	fs.StringVar(&configPath, "config", "", "path to strict hos-ls.yaml")
+	fs.StringVar(&configPath, "c", "", "path to strict hos-ls.yaml")
+	fs.StringVar(&harnessDir, "harness-dir", "", "harness runs directory (default: config harness.dir)")
+	if err := fs.Parse(args[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	cfg, err := config.Load(configPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "config invalid: %v\n", err)
+		return 1
+	}
+	dir := cfg.Harness.Dir
+	if strings.TrimSpace(harnessDir) != "" {
+		dir = harnessDir
+	}
+	if err := mcpserver.RunStdio(context.Background(), cfg, dir); err != nil {
+		fmt.Fprintf(stderr, "mcp server failed: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func runSkills(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
+		fmt.Fprintln(stdout, "Usage: hos-ls skills list")
+		return 0
+	}
+	if args[0] != "list" {
+		fmt.Fprintf(stderr, "unknown skills command %q\n", args[0])
+		return 2
+	}
+	builtin, err := skills.Builtin()
+	if err != nil {
+		fmt.Fprintf(stderr, "load skills: %v\n", err)
+		return 1
+	}
+	encoded, _ := json.MarshalIndent(map[string]any{
+		"schema_version": "1",
+		"skills":         builtin,
+	}, "", "  ")
+	fmt.Fprintln(stdout, string(encoded))
 	return 0
 }
 

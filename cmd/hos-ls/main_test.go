@@ -227,6 +227,24 @@ func TestAuditHarnessAndBaselineWrite(t *testing.T) {
 	}
 }
 
+func TestMCPAndSkillsCLI(t *testing.T) {
+	code, out, _ := invoke("mcp", "--help")
+	if code != 0 || !strings.Contains(out, "mcp serve") {
+		t.Fatalf("mcp help failed: code=%d out=%q", code, out)
+	}
+	code, out, errOut := invoke("mcp", "serve", "--help")
+	if code != 0 || !strings.Contains(out+errOut, "harness-dir") {
+		t.Fatalf("mcp serve help failed: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = invoke("skills", "list")
+	if code != 0 {
+		t.Fatalf("skills list failed: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if !strings.Contains(out, "security-audit") || !strings.Contains(out, "security_scan") {
+		t.Fatalf("skills list missing builtin skill:\n%s", out)
+	}
+}
+
 func TestHarnessTools(t *testing.T) {
 	code, out, errOut := invoke("harness", "--help")
 	if code != 0 || !strings.Contains(out, "inspect") {

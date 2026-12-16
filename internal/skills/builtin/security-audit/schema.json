@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "properties": {
+    "status": {"type": "string", "enum": ["confirmed", "needs_validation", "rejected", "not_run"]},
+    "confidence": {"type": "number"},
+    "reason": {"type": "string"},
+    "evidence_line": {"type": "integer"},
+    "evidence_snippet": {"type": "string"},
+    "recommendation": {"type": "string"}
+  },
+  "required": ["status", "confidence", "reason", "evidence_line", "evidence_snippet"],
+  "additionalProperties": false
+}
