@@ -63,10 +63,8 @@ def main() -> int:
         f"-X {MODULE}.Commit={commit}"
     )
     for goos, goarch in TARGETS:
-        output_dir = OUT / f"{goos}-{goarch}"
-        output_dir.mkdir(parents=True, exist_ok=True)
-        binary = "hos-ls.exe" if goos == "windows" else "hos-ls"
-        output = output_dir / binary
+        suffix = ".exe" if goos == "windows" else ""
+        output = OUT / f"hos-ls-{goos}-{goarch}{suffix}"
         env = os.environ.copy()
         env.update({"GOOS": goos, "GOARCH": goarch, "CGO_ENABLED": "0"})
         command = [go, "build", "-trimpath", "-ldflags", ldflags, "-o", str(output), "./cmd/hos-ls"]
@@ -76,8 +74,7 @@ def main() -> int:
     checksum_lines = []
     for path in sorted(outputs):
         digest = sha256(path)
-        relative = path.relative_to(OUT).as_posix()
-        checksum_lines.append(f"{digest}  {relative}")
+        checksum_lines.append(f"{digest}  {path.name}")
     checksum_file = OUT / "checksums.txt"
     checksum_file.write_text("\n".join(checksum_lines) + "\n", encoding="utf-8")
     print(f"wrote {len(outputs)} candidates and {checksum_file}")
