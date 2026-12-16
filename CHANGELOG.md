@@ -6,6 +6,20 @@
 
 ## [Unreleased]
 
+## [0.3.12] - 2026-12-16
+
+### Removed
+
+- 删除从未运行的本地语义分析死代码：`SecurityScanner._semantic_analyze`、
+  `self.local_analyzer`、缺失的 `src/ai/local_semantic_analyzer.py` 引用、孤儿模块
+  `src/core/scanner_analyze.py`，以及 `src/plugins/builtin/semantic_analysis_plugin.py`。
+- 分析配置中同步移除无效的 `semantic` 开关；扫描结果不再计算不存在的 semantic findings。
+
+### Fixed
+
+- 关闭 issue #69：不再让一个永远返回空列表的 `_semantic_analyze` 让“未扫描”看起来像
+  “已扫描且无问题”；插件管理器不再因导入缺失的 semantic 插件而跳过后续内置插件注册。
+
 ## [0.3.11] - 2026-12-16
 
 ### Added

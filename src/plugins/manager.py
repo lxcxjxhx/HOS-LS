@@ -47,12 +47,10 @@ def _register_builtin_plugins(manager: PluginManager) -> None:
     try:
         from src.plugins.builtin.ast_analysis_plugin import ASTAnalysisPlugin
         from src.plugins.builtin.regex_rules_plugin import RegexRulesPlugin
-        from src.plugins.builtin.semantic_analysis_plugin import SemanticAnalysisPlugin
 
         # 注册插件
         manager.register(RegexRulesPlugin())
         manager.register(ASTAnalysisPlugin())
-        manager.register(SemanticAnalysisPlugin())
 
     except ImportError:
         # 插件可能尚未创建，忽略错误

@@ -248,7 +248,6 @@ async def analyze_files(scanner, files):
         "python": {
             "static": True,
             "rule": True,
-            "semantic": True,
             "library": True,
             "web": True,
             "ai": True,
@@ -256,7 +255,6 @@ async def analyze_files(scanner, files):
         "javascript": {
             "static": True,
             "rule": True,
-            "semantic": True,
             "library": True,
             "web": True,
             "ai": True,
@@ -264,7 +262,6 @@ async def analyze_files(scanner, files):
         "html": {
             "static": True,
             "rule": True,
-            "semantic": True,
             "library": False,
             "web": True,
             "ai": True,
@@ -272,7 +269,6 @@ async def analyze_files(scanner, files):
         "css": {
             "static": False,
             "rule": False,
-            "semantic": False,
             "library": False,
             "web": False,
             "ai": False,
@@ -280,7 +276,6 @@ async def analyze_files(scanner, files):
         "json": {
             "static": False,
             "rule": True,
-            "semantic": False,
             "library": False,
             "web": False,
             "ai": False,
@@ -288,7 +283,6 @@ async def analyze_files(scanner, files):
         "markdown": {
             "static": False,
             "rule": False,
-            "semantic": False,
             "library": False,
             "web": False,
             "ai": False,
@@ -296,7 +290,6 @@ async def analyze_files(scanner, files):
         "txt": {
             "static": False,
             "rule": False,
-            "semantic": False,
             "library": False,
             "web": False,
             "ai": False,
@@ -304,7 +297,6 @@ async def analyze_files(scanner, files):
         "unknown": {
             "static": False,
             "rule": True,
-            "semantic": False,
             "library": False,
             "web": False,
             "ai": False,
@@ -1052,26 +1044,6 @@ async def analyze_files(scanner, files):
                             f"→ [{severity_color}]Found {finding.rule_name}[/{severity_color}]"
                         )
 
-            # 本地语义分析（始终启用，轻量级）
-            semantic_findings = []
-            if analysis_config["semantic"]:
-                semantic_findings = scanner._semantic_analyze(file_info)
-                findings.extend(semantic_findings)
-
-                # 实时显示发现的问题
-                if semantic_findings:
-                    for finding in semantic_findings:
-                        severity_color = (
-                            "red"
-                            if finding.severity in ["critical", "high"]
-                            else "yellow"
-                            if finding.severity == "medium"
-                            else "blue"
-                        )
-                        console.print(
-                            f"→ [{severity_color}]Found {finding.rule_name}[/{severity_color}]"
-                        )
-
             # 库匹配分析
             library_findings = []
             if analysis_config["library"]:
@@ -1159,7 +1131,6 @@ async def analyze_files(scanner, files):
                 total_findings = (
                     len(static_findings)
                     + len(rule_findings)
-                    + len(semantic_findings)
                     + len(library_findings)
                     + len(web_findings)
                     + len(ai_findings)
