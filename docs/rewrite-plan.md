@@ -1,6 +1,6 @@
 # R00F00SP01：HOS-LS Go Harness-first 重写计划
 
-> 更新：2026-12-16。状态：P0 调研/规划、P1 Go 骨架/严格配置与 CI、P2 静态扫描/内置规则/报告已实现；P3 起按阶段推进。
+> 更新：2026-12-16。状态：P0 调研/规划、P1 Go 骨架/严格配置与 CI、P2 静态扫描/内置规则/报告、P3a Harness 核心（事件/工件/哈希/inspect/resume/工具注册/路径白名单）已实现；P3b 外部 SAST+AI 工作流待推进。
 > 节点标识：`R00F00SP01`。原 Python 版本 `0.3.16 / R00F03SP16` 保留为 legacy 基线；本文件不改变既有指标与成本口径。
 
 ## 1. 重写目标
@@ -95,7 +95,8 @@ docs/rewrite-plan.md docs/rewrite-research.md docs/parity-matrix.md docs/adr/000
 | P0（文档 PR） | 调研落地、重写计划、ADR、parity 矩阵；更新产品/发布/harness 文档与 README | 文档审阅通过；DCO、PR 检查通过 | 不升旧 Python 版本、不打 tag |
 | P1 | Go 工具链/模块/最小 CLI/严格配置/schema；新增 go CI（gofmt、go vet、go test、race、构建） | `go test ./...` 全绿；不破坏旧 CI | 不发布 tag |
 | P2 | 发现/忽略/白名单、内置规则、fixture 正反例、JSON/SARIF/Markdown、golden 测试 | `scan --static-only` 黑盒回归 | 不发布 tag |
-| P3 | Harness 事件/工件/resume/inspect、只读工具、外部 SAST adapter、AI provider+mock、独立 verifier、diff/unit review、baseline | 工具缺失/超时/损坏/非法 JSON/越界测试 | 不发布 tag |
+| P3a | Harness 事件/工件/哈希/inspect/completed 幂等 resume/failed 重试；`security_scan` 工具注册与 allowed roots 策略 | 损坏/缺失/非法 run id/越界/失败重试测试；`scan --harness` 与 `harness inspect|resume|tools` | 不发布 tag |
+| P3b | 只读 fs/grep 工具、外部 SAST（Semgrep/Bandit/CodeQL）adapter、AI provider+mock、独立 verifier、diff/unit review 工作流、baseline | 工具缺失/超时/非法 JSON/行号越界/独立 verifier 测试 | 不发布 tag |
 | P4 | MCP 工具与协议、allowed roots、闭合 schema、内置 Skill 包、安全边界测试 | MCP stdout 纯净、密钥脱敏 | 不发布 tag |
 | P5 | 打包矩阵、checksums、Go 功能 smoke、数据驱动视频；parity 验收 | 候选构建；无硬编码演示 | parity 未过不建正式 tag |
 | P6 | 建立 legacy 冻结分支；删除 main 上旧 Python 源码/测试/旧发布脚本；切换 README/Docker/release/claims 守卫；正式发布 | 全量功能 smoke + parity 验收 + release metadata | Go 首个正式版本；历史 tag/release 不改写 |
