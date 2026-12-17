@@ -2,6 +2,7 @@
 
 > 更新：2026-12-16。状态：P0–P6 全部实现；`main` 已切换为 Go 产品（`v0.0.1`）；`R00F00SP01` annotated tag 与 GitHub Release 已发布（6 平台二进制、checksums、演示视频与 poster）；`legacy/python-0.3.x` 冻结于 Python `0.3.16`。
 > 节点标识：`R00F00SP01`。原 Python 版本 `0.3.16 / R00F03SP16` 保留为 legacy 基线；本文件不改变既有指标与成本口径。
+> 下一里程碑（H4 工具闭环、运行观察与 MCP 只读接入）见 [harness-productization-plan.md](harness-productization-plan.md)。
 
 ## 1. 重写目标
 
