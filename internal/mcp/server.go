@@ -34,6 +34,17 @@ type InspectInput struct {
 	RunID string `json:"run_id" jsonschema:"harness run identifier"`
 }
 
+type ListInput struct{}
+
+type ReplayInput struct {
+	RunID string `json:"run_id" jsonschema:"harness run identifier"`
+}
+
+type ListOutput struct {
+	SchemaVersion string               `json:"schema_version"`
+	Runs          []harness.RunSummary `json:"runs"`
+}
+
 type RunOutput struct {
 	RunID       string            `json:"run_id"`
 	ArtifactDir string            `json:"artifact_dir"`
@@ -65,6 +76,16 @@ func NewServer(cfg config.Config, dir string) *sdk.Server {
 		Description: "Read and verify harness run artifacts without modifying them.",
 		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: boolPtr(false)},
 	}, s.handleInspect)
+	sdk.AddTool(server, &sdk.Tool{
+		Name:        "harness_list",
+		Description: "List harness runs with integrity status without modifying artifacts.",
+		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: boolPtr(false)},
+	}, s.handleList)
+	sdk.AddTool(server, &sdk.Tool{
+		Name:        "harness_replay",
+		Description: "Return the verified event stream of a harness run without executing tools.",
+		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: boolPtr(false)},
+	}, s.handleReplay)
 	return server
 }
 
@@ -138,4 +159,20 @@ func (s *Server) handleInspect(_ context.Context, _ *sdk.CallToolRequest, input 
 		return nil, harness.Snapshot{}, err
 	}
 	return nil, snapshot, nil
+}
+
+func (s *Server) handleList(_ context.Context, _ *sdk.CallToolRequest, _ ListInput) (*sdk.CallToolResult, ListOutput, error) {
+	runs, err := harness.NewRunner(s.dir, nil).List()
+	if err != nil {
+		return nil, ListOutput{}, err
+	}
+	return nil, ListOutput{SchemaVersion: harness.SchemaVersion, Runs: runs}, nil
+}
+
+func (s *Server) handleReplay(_ context.Context, _ *sdk.CallToolRequest, input ReplayInput) (*sdk.CallToolResult, harness.Replay, error) {
+	replay, err := harness.NewRunner(s.dir, nil).Replay(input.RunID)
+	if err != nil {
+		return nil, harness.Replay{}, err
+	}
+	return nil, replay, nil
 }

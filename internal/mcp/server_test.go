@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/lxcxjxhx/hos-ls/internal/config"
+	"github.com/lxcxjxhx/hos-ls/internal/harness"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -72,8 +73,14 @@ func TestMCPToolListAndClosedSchema(t *testing.T) {
 		if schema["additionalProperties"] != false {
 			t.Fatalf("tool %s schema is not closed: %s", tool.Name, raw)
 		}
+		if strings.HasPrefix(tool.Name, "harness_") &&
+			(tool.Annotations == nil || !tool.Annotations.ReadOnlyHint) {
+			t.Fatalf("harness observation tool %s is not read-only", tool.Name)
+		}
 	}
-	for _, want := range []string{"security_scan", "audit_review", "harness_inspect"} {
+	for _, want := range []string{
+		"security_scan", "audit_review", "harness_inspect", "harness_list", "harness_replay",
+	} {
 		if !names[want] {
 			t.Fatalf("missing tool %s in %+v", want, names)
 		}
@@ -113,6 +120,21 @@ func TestMCPStdioToolsOverInMemoryTransport(t *testing.T) {
 	if snapshot.RunID != scan.RunID || snapshot.Status != "completed" {
 		t.Fatalf("unexpected inspect snapshot: %+v", snapshot)
 	}
+	var listed struct {
+		SchemaVersion string               `json:"schema_version"`
+		Runs          []harness.RunSummary `json:"runs"`
+	}
+	decodeStructured(t, callTool(t, session, "harness_list", map[string]any{}), &listed)
+	if listed.SchemaVersion != harness.SchemaVersion || len(listed.Runs) != 1 ||
+		listed.Runs[0].RunID != scan.RunID || !listed.Runs[0].Valid {
+		t.Fatalf("unexpected harness list: %+v", listed)
+	}
+	var replayed harness.Replay
+	decodeStructured(t, callTool(t, session, "harness_replay", map[string]any{"run_id": scan.RunID}), &replayed)
+	if replayed.RunID != scan.RunID || replayed.Status != "completed" ||
+		len(replayed.Events) < 4 || replayed.Events[0].Type != "run.started" {
+		t.Fatalf("unexpected harness replay: %+v", replayed)
+	}
 	after, err := os.ReadFile(eventsPath)
 	if err != nil {
 		t.Fatal(err)
@@ -132,6 +154,8 @@ func TestMCPStdioToolsOverInMemoryTransport(t *testing.T) {
 	assertToolRejected(t, session, "security_scan", map[string]any{"target": outside})
 	assertToolRejected(t, session, "security_scan", map[string]any{"target": target, "extra": true})
 	assertToolRejected(t, session, "harness_inspect", map[string]any{"run_id": "../escape"})
+	assertToolRejected(t, session, "harness_replay", map[string]any{"run_id": "../escape"})
+	assertToolRejected(t, session, "harness_list", map[string]any{"extra": true})
 	assertToolRejected(t, session, "audit_review", map[string]any{"target": target, "workflow": "diff-review"})
 }
 

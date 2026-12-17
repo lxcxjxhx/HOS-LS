@@ -10,6 +10,7 @@
 
 - Harness 内建工具注册表统一导出 `security_scan` / `audit_review`；`audit_review` 参数记录 `use_ai`、`sast`，失败审计运行可由 `harness resume` 按配置重建注册表后重试，completed 审计恢复直接读取存储结果、不调用 provider。
 - 新增只读 `harness list` 与 `harness replay RUN_ID`：列表按创建时间倒序并校验每个运行，损坏运行显式标 `valid=false`、不阻断其他条目；回放校验事件序号与工件哈希，不修改工件。
+- MCP 增加只读 `harness_list`、`harness_replay`（闭合 schema、只读注解），与 CLI 共用同一列表/回放校验逻辑；MCP 工具总数 3 → 5。
 
 ### Documentation
 
