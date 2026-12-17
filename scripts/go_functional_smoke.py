@@ -182,7 +182,19 @@ def check_harness(binary: Path) -> str:
         audit_resume = run(binary, ["harness", "resume", "--harness-dir", str(runs), new_directories[0].name])
         require(audit_resume.returncode == 0, f"audit resume failed: {audit_resume.stderr}")
         require(audit_events.read_bytes() == audit_before, "completed audit resume changed events.jsonl")
-    return "tools expose scan+audit; run/inspect/completed resume idempotent for both"
+
+        listed = run(binary, ["harness", "list", "--harness-dir", str(runs)])
+        require(listed.returncode == 0, f"harness list failed: {listed.stderr}")
+        run_summaries = json.loads(listed.stdout)["runs"]
+        require(len(run_summaries) == 2 and all(entry["valid"] for entry in run_summaries),
+                f"unexpected run list: {run_summaries}")
+        replay = run(binary, ["harness", "replay", "--harness-dir", str(runs), run_id])
+        require(replay.returncode == 0, f"harness replay failed: {replay.stderr}")
+        replay_data = json.loads(replay.stdout)
+        require(replay_data["events"][0]["type"] == "run.started" and replay_data["events"][-1]["type"] == "run.completed",
+                "unexpected replayed events")
+        require(events_path.read_bytes() == before, "replay changed events.jsonl")
+    return "tools/list/replay; scan+audit run/inspect/completed resume idempotent"
 
 
 def check_audit_static(binary: Path) -> str:

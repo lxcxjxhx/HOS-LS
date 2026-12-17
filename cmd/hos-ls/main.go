@@ -396,7 +396,7 @@ func runSkills(args []string, stdout, stderr io.Writer) int {
 func runHarness(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
 		fmt.Fprintln(stdout, "Usage: hos-ls harness <command> [options]")
-		fmt.Fprintln(stdout, "Commands: tools, inspect RUN_ID, resume RUN_ID (serve is implemented in P4)")
+		fmt.Fprintln(stdout, "Commands: tools, list, inspect RUN_ID, replay RUN_ID, resume RUN_ID")
 		return 0
 	}
 	switch args[0] {
@@ -424,12 +424,53 @@ func runHarness(args []string, stdout, stderr io.Writer) int {
 		}, "", "  ")
 		fmt.Fprintln(stdout, string(encoded))
 		return 0
-	case "inspect", "resume":
+	case "list":
+		return runHarnessList(args[1:], stdout, stderr)
+	case "inspect", "replay", "resume":
 		return runHarnessRun(args[0], args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown harness command %q\n", args[0])
 		return 2
 	}
+}
+
+func runHarnessList(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("harness list", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	var configPath, harnessDir string
+	fs.StringVar(&configPath, "config", "", "path to strict hos-ls.yaml")
+	fs.StringVar(&configPath, "c", "", "path to strict hos-ls.yaml")
+	fs.StringVar(&harnessDir, "harness-dir", "", "harness runs directory (default: config harness.dir)")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintln(stderr, "usage: hos-ls harness list [--config PATH] [--harness-dir DIR]")
+		return 2
+	}
+	cfg, err := config.Load(configPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "config invalid: %v\n", err)
+		return 1
+	}
+	dir := cfg.Harness.Dir
+	if strings.TrimSpace(harnessDir) != "" {
+		dir = harnessDir
+	}
+	runs, err := harness.NewRunner(dir, nil).List()
+	if err != nil {
+		fmt.Fprintf(stderr, "harness list failed: %v\n", err)
+		return 1
+	}
+	encoded, _ := json.MarshalIndent(map[string]any{
+		"schema_version": harness.SchemaVersion,
+		"runs":           runs,
+	}, "", "  ")
+	fmt.Fprintln(stdout, string(encoded))
+	return 0
 }
 
 func runHarnessRun(command string, args []string, stdout, stderr io.Writer) int {
@@ -468,6 +509,16 @@ func runHarnessRun(command string, args []string, stdout, stderr io.Writer) int 
 			return 1
 		}
 		encoded, _ := json.MarshalIndent(snapshot, "", "  ")
+		fmt.Fprintln(stdout, string(encoded))
+		return 0
+	}
+	if command == "replay" {
+		replay, err := runner.Replay(runID)
+		if err != nil {
+			fmt.Fprintf(stderr, "harness replay failed: %v\n", err)
+			return 1
+		}
+		encoded, _ := json.MarshalIndent(replay, "", "  ")
 		fmt.Fprintln(stdout, string(encoded))
 		return 0
 	}
