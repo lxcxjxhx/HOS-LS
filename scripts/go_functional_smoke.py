@@ -333,7 +333,8 @@ def check_mcp_stdio(binary: Path) -> str:
             mcp_call(process, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
             tools = mcp_response(process, 2)["result"]["tools"]
             names = {tool["name"] for tool in tools}
-            require({"security_scan", "audit_review", "harness_inspect"} <= names, f"missing MCP tools: {names}")
+            require({"security_scan", "audit_review", "harness_inspect", "harness_list", "harness_replay"} <= names,
+                    f"missing MCP tools: {names}")
             for tool in tools:
                 require(tool["inputSchema"].get("additionalProperties") is False, f"open schema: {tool['name']}")
             mcp_call(process, {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
@@ -347,6 +348,17 @@ def check_mcp_stdio(binary: Path) -> str:
             inspect_message = mcp_response(process, 4)
             snapshot = json.loads(inspect_message["result"]["content"][0]["text"])
             require(snapshot["status"] == "completed", "MCP inspect not completed")
+            mcp_call(process, {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {
+                "name": "harness_list", "arguments": {}}})
+            list_message = mcp_response(process, 5)
+            listed = json.loads(list_message["result"]["content"][0]["text"])
+            require(len(listed["runs"]) == 1 and listed["runs"][0]["valid"], f"unexpected MCP run list: {listed}")
+            mcp_call(process, {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {
+                "name": "harness_replay", "arguments": {"run_id": scan["run_id"]}}})
+            replay_message = mcp_response(process, 6)
+            replayed = json.loads(replay_message["result"]["content"][0]["text"])
+            require(replayed["events"][0]["type"] == "run.started" and replayed["events"][-1]["type"] == "run.completed",
+                    "unexpected MCP replay")
             process.stdin.close()
             process.wait(timeout=10)
             stderr_output = process.stderr.read()
@@ -355,7 +367,7 @@ def check_mcp_stdio(binary: Path) -> str:
         finally:
             if process.poll() is None:
                 process.kill()
-    return "stdio JSON-RPC initialize/list/scan/inspect; stdout pure JSON"
+    return "stdio JSON-RPC initialize/tools-list/scan/inspect/list/replay; stdout pure JSON"
 
 
 CHECKS = [
