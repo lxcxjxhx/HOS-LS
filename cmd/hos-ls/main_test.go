@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/lxcxjxhx/hos-ls/internal/domain"
+	"github.com/lxcxjxhx/hos-ls/internal/version"
 )
 
 func invoke(args ...string) (int, string, string) {
@@ -23,7 +24,7 @@ func invoke(args ...string) (int, string, string) {
 
 func TestVersionAndHelp(t *testing.T) {
 	code, out, _ := invoke("version")
-	if code != 0 || !strings.Contains(out, "R00F00SP01") || !strings.Contains(out, "0.0.1") {
+	if code != 0 || !strings.Contains(out, version.ReleaseCode) || !strings.Contains(out, version.Version) {
 		t.Fatalf("version failed: code=%d out=%q", code, out)
 	}
 	code, out, _ = invoke("help")

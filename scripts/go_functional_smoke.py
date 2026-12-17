@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real black-box functional smoke for the Go rewrite (R00F00SP01).
+"""Real black-box functional smoke for the Go rewrite (current release).
 
 Builds the Go binary, runs CLI/static/report/harness/audit/baseline/mock-AI/MCP/skills
 checks against real processes/files, and writes artifacts/go-functional-report.json.
@@ -10,8 +10,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -118,10 +120,18 @@ def mcp_response(process: subprocess.Popen, want_id: int) -> dict:
             return message
 
 
+def current_release_code() -> str:
+    return subprocess.check_output(
+        [sys.executable, str(ROOT / "scripts" / "check_go_release.py"), "release-code"],
+        cwd=ROOT, text=True,
+    ).strip()
+
+
 def check_cli_version(binary: Path) -> str:
     result = run(binary, ["version"])
     require(result.returncode == 0, f"version failed: {result.stderr}")
-    require("R00F00SP01" in result.stdout, f"release code missing: {result.stdout}")
+    expected = current_release_code()
+    require(expected in result.stdout, f"release code {expected} missing: {result.stdout}")
     return result.stdout.strip()
 
 
@@ -409,12 +419,15 @@ def main() -> int:
         checks.append(entry)
         print(f"[{status.upper():6}] {name}: {detail}")
     passed = sum(1 for c in checks if c["status"] == "passed")
+    version_text = check_cli_version(binary)
+    release_match = re.search(r"R\d{2}F\d{2}SP\d{2}", version_text)
     report = {
         "schema_version": "1",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "commit": subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True).strip(),
         "binary": str(binary),
-        "version": check_cli_version(binary),
+        "version": version_text,
+        "release_code": release_match.group(0) if release_match else "",
         "real_ai_checked": bool(args.real_ai_config),
         "passed": passed,
         "failed": len(checks) - passed,

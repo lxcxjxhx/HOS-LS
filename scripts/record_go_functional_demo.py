@@ -1,5 +1,5 @@
 """Render the Go functional smoke report as an instrument-panel dashboard and
-record a data-driven walkthrough video (R00F00SP01 / P5c).
+record a data-driven walkthrough video (current release report).
 
 Every number, check row and terminal line comes from
 ``artifacts/go-functional-report.json`` produced by ``scripts/go_functional_smoke.py``.
@@ -31,6 +31,7 @@ def render_html(report: dict[str, Any]) -> str:
     failed = int(report.get("failed", 0))
     total = len(checks)
     version = esc(report.get("version", "unknown"))
+    release_code = esc(report.get("release_code") or "unknown")
     commit = esc(report.get("commit", "unknown"))
     generated = esc(report.get("generated_at", ""))
     schema = esc(report.get("schema_version", "1"))
@@ -166,7 +167,7 @@ def render_html(report: dict[str, Any]) -> str:
 <body>
 <div class="shell">
   <aside class="rail">
-    <div class="mark">GO<small>R00F00SP01 / HARNESS-FIRST</small></div>
+    <div class="mark">GO<small>{release_code} / HARNESS-FIRST</small></div>
     <div class="meta">HOS-LS<br>{version}<br>commit {commit}<br>{generated}</div>
   </aside>
   <main>

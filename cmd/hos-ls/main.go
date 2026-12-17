@@ -60,7 +60,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 func printUsage(w io.Writer) {
-	fmt.Fprintln(w, "HOS-LS — Go harness-first AI code audit tool (R00F00SP01)")
+	fmt.Fprintf(w, "HOS-LS — Go harness-first AI code audit tool (%s / v%s)\n", version.ReleaseCode, version.Version)
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Usage: hos-ls <command> [options]")
 	fmt.Fprintln(w, "")

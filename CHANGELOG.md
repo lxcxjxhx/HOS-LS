@@ -6,15 +6,22 @@
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-17
+
 ### Added
 
 - Harness 内建工具注册表统一导出 `security_scan` / `audit_review`；`audit_review` 参数记录 `use_ai`、`sast`，失败审计运行可由 `harness resume` 按配置重建注册表后重试，completed 审计恢复直接读取存储结果、不调用 provider。
 - 新增只读 `harness list` 与 `harness replay RUN_ID`：列表按创建时间倒序并校验每个运行，损坏运行显式标 `valid=false`、不阻断其他条目；回放校验事件序号与工件哈希，不修改工件。
 - MCP 增加只读 `harness_list`、`harness_replay`（闭合 schema、只读注解），与 CLI 共用同一列表/回放校验逻辑；MCP 工具总数 3 → 5。
 
+### Changed
+
+- 默认 `scan` / `audit` 入口保持不变；Harness 审计事件新增 `use_ai`/`sast` 参数记录，旧审计工件仍可 inspect，恢复时缺失字段按 false/空处理。
+- 构建与 smoke 脚本动态读取当前版本/Release code；演示 HTML 的 Release 标记来自真实 smoke 报告。
+
 ### Documentation
 
-- 新增 H4 Harness 产品化计划：明确工具注册表/恢复闭环、只读运行列表与回放、MCP 只读接入的节点门禁与文件职责；计划不作为已交付能力。
+- 新增 H4 Harness 产品化计划；记录 H4a 工具注册表/审计恢复、H4b 运行列表/回放、H4c MCP 只读观察已交付，H4d 性能基准暂缓。
 
 ## [0.0.1] - 2026-12-16
 
