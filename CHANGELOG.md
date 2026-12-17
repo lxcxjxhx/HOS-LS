@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Harness 内建工具注册表统一导出 `security_scan` / `audit_review`；`audit_review` 参数记录 `use_ai`、`sast`，失败审计运行可由 `harness resume` 按配置重建注册表后重试，completed 审计恢复直接读取存储结果、不调用 provider。
+
 ### Documentation
 
 - 新增 H4 Harness 产品化计划：明确工具注册表/恢复闭环、只读运行列表与回放、MCP 只读接入的节点门禁与文件职责；计划不作为已交付能力。

@@ -267,7 +267,11 @@ func TestHarnessTools(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &tools); err != nil {
 		t.Fatalf("invalid tools json: %v\n%s", err, out)
 	}
-	if tools.SchemaVersion != "1" || len(tools.Tools) != 1 || tools.Tools[0].Name != "security_scan" {
+	names := map[string]bool{}
+	for _, tool := range tools.Tools {
+		names[tool.Name] = true
+	}
+	if tools.SchemaVersion != "1" || len(tools.Tools) != 2 || !names["security_scan"] || !names["audit_review"] {
 		t.Fatalf("unexpected tools: %+v", tools)
 	}
 }
