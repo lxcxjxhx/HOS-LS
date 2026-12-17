@@ -7,6 +7,7 @@ No check hardcodes expected UI output; the report is the single source for later
 """
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import shutil
@@ -35,15 +36,19 @@ def find_go() -> str:
     raise SystemExit("go toolchain not found")
 
 
-def build_binary() -> Path:
+def build_binary(binary: Path | None = None) -> Path:
+    if binary is not None:
+        if not binary.is_file():
+            raise SystemExit(f"installed binary not found: {binary}")
+        return binary.resolve()
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     suffix = ".exe" if os.name == "nt" else ""
-    binary = ARTIFACTS / f"hos-ls{suffix}"
+    path = ARTIFACTS / f"hos-ls{suffix}"
     subprocess.run(
-        [find_go(), "build", "-trimpath", "-o", str(binary), "./cmd/hos-ls"],
+        [find_go(), "build", "-trimpath", "-o", str(path), "./cmd/hos-ls"],
         cwd=ROOT, check=True,
     )
-    return binary
+    return path
 
 
 def run(binary: Path, args: list[str], env: dict[str, str] | None = None, timeout: int = 60):
@@ -212,6 +217,28 @@ def check_audit_ai_mock(binary: Path) -> str:
     return "OpenAI-compatible mock confirmed finding; evidence/coverage verified"
 
 
+def check_real_ai(binary: Path, config_path: str) -> str:
+    require(bool(os.environ.get("HOS_LS_AI_API_KEY", "").strip()), "HOS_LS_AI_API_KEY is not set")
+    require(Path(config_path).is_file(), f"real AI config not found: {config_path}")
+    with tempfile.TemporaryDirectory(prefix="hos-ls-real-ai-") as tmp:
+        target = Path(tmp) / "app.py"
+        target.write_text('password = "secret-value-123"\n', encoding="utf-8")
+        result = run(binary, ["audit", "--ai", "--config", str(config_path), "--format", "json", str(target)], timeout=120)
+        require(result.returncode == 0, f"real AI audit failed: {result.stdout[-400:]} {result.stderr[-400:]}")
+        data = json.loads(result.stdout)
+        coverage = data.get("coverage", {})
+        require(coverage.get("ai_enabled") is True, f"AI not enabled: {coverage}")
+        require(coverage.get("ai_attempted", 0) >= 1, f"no AI verification attempted: {coverage}")
+        require(coverage.get("ai_verified", 0) >= 1, f"AI verification did not validate: {coverage}")
+        require(coverage.get("verification_failed", 0) == 0, f"AI verification failed: {coverage}")
+        require(any(
+            evidence.get("source") == "ai_verifier"
+            for finding in data.get("findings", [])
+            for evidence in finding.get("evidence", [])
+        ), "missing ai_verifier evidence from real provider")
+    return "real provider verified finding with validated evidence and coverage"
+
+
 def check_baseline_diff(binary: Path) -> str:
     with tempfile.TemporaryDirectory(prefix="hos-ls-baseline-") as tmp:
         target = Path(tmp) / "src"
@@ -319,9 +346,18 @@ CHECKS = [
 
 
 def main() -> int:
-    binary = build_binary()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--binary", default=None, help="test an already-installed binary instead of building")
+    parser.add_argument("--report", default=str(REPORT_PATH), help="report JSON output path")
+    parser.add_argument("--real-ai-config", default=None, help="strict YAML config for an optional real AI provider check")
+    args = parser.parse_args()
+    binary = build_binary(Path(args.binary) if args.binary else None)
+    report_path = Path(args.report)
+    checks_spec = list(CHECKS)
+    if args.real_ai_config:
+        checks_spec.append(("audit_ai_real", lambda b: check_real_ai(b, args.real_ai_config)))
     checks = []
-    for name, function in CHECKS:
+    for name, function in checks_spec:
         started = time.perf_counter()
         try:
             detail = function(binary)
@@ -340,13 +376,14 @@ def main() -> int:
         "commit": subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True).strip(),
         "binary": str(binary),
         "version": check_cli_version(binary),
+        "real_ai_checked": bool(args.real_ai_config),
         "passed": passed,
         "failed": len(checks) - passed,
         "checks": checks,
     }
-    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"report: {REPORT_PATH} ({passed}/{len(checks)} passed)")
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"report: {report_path} ({passed}/{len(checks)} passed)")
     return 0 if passed == len(checks) else 1
 
 

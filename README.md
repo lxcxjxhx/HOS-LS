@@ -114,7 +114,9 @@ report:
 
 - [scripts/go_functional_smoke.py](scripts/go_functional_smoke.py)：真实构建二进制并执行
   CLI、静态扫描、报告、Harness、audit、mock AI、baseline、依赖扫描、Skill、MCP stdio
-  黑盒检查，动态写入 `artifacts/go-functional-report.json`。
+  黑盒检查，动态写入 `artifacts/go-functional-report.json`。支持 `--binary PATH` 直接测试
+  已安装二进制，以及 `--real-ai-config PATH`（配合 `HOS_LS_AI_API_KEY`）追加真实 provider
+  验证检查。
 - [scripts/record_go_functional_demo.py](scripts/record_go_functional_demo.py)：从真实报告
   渲染 dashboard/poster 并录制 WebM 演示视频，不硬编码结果。
 - [scripts/build_go_binaries.py](scripts/build_go_binaries.py)：跨平台候选构建与 checksums。
