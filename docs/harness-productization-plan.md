@@ -1,7 +1,8 @@
 # H4 产品化计划：在现有模式之上补 Harness 闭环
 
-> 状态：计划（2026-12-17）。基线：Go `v0.0.1` / `R00F00SP01`，`main` `f6e56fdf`。
-> 本文只定义后续节点与验收门禁；节点完成前不把计划写成已交付能力，也不预填基准数字。
+> 状态：H4a/H4b/H4c 已完成并随 `v0.1.0` / `R00F01SP00` 发布；H4d 暂缓（未实施）。
+> 更新：2026-12-17。基线：Go `v0.0.1` / `R00F00SP01`，`main` `f6e56fdf`。
+> 节点完成前不把计划写成已交付能力，也不预填基准数字。
 
 ## 1. 目标与边界
 
@@ -37,11 +38,11 @@ Harness 继续是可选、可审计的执行外壳，新增能力只补齐“运
 
 | 节点 | 分支/类型 | 交付 | 完成门禁 | Release 处理 |
 | --- | --- | --- | --- | --- |
-| H4a 工具注册表与恢复闭环 | `feat/harness-tool-registry-resume` | 在 harness 包内统一注册 `security_scan`、`audit_review`；`harness tools` 导出两者；审计调用参数记录 `use_ai`、`sast`；`harness resume` 依据配置重建审计注册表 | 单测：两个工具契约、已完成审计恢复零 provider 调用、失败审计恢复会重试且保留 AI/SAST 选项；全量 Go 测试 + smoke | 不单独发版，随 H4 里程碑升 MINOR |
-| H4b 运行列表与回放 | `feat/harness-list-replay` | `harness list` 只读列出运行（无效运行 `valid=false` + 错误）；`harness replay RUN_ID` 只读输出校验后的事件序列 | 单测：空目录、排序、损坏/越界 run 不阻断列表、回放校验序号与哈希、已存在运行事件字节不变；CLI smoke | 同上 |
-| H4c MCP 只读观察面 | `feat/mcp-harness-observation` | MCP 增加只读 `harness_list`、`harness_replay`，复用 H4b 逻辑与闭合 schema | in-memory + 真实 stdio tools/list/call；只读注解；stdout 纯协议 JSON | 同上 |
-| H4d 可复现基准脚本（可选） | `chore/go-product-benchmark` | 脚本测量本机二进制启动、fixture 扫描与 Harness 写入开销，输出原始 JSON 与样本数 | 固定环境、重复次数、median/p95 计算透明；报告不声称模型准确率或成本 | 评测资产，不升版本 |
-| H4 release | `release/v0.1.0` | 同步版本元数据、README、CHANGELOG、`docs/releases/v0.1.0.md`；annotated tag `R00F01SP00` 与 GitHub Release | CI + smoke + release 守卫通过；tag 指向合并提交；历史 tag 不变 | MINOR：新增可观察、可恢复、可接入能力 |
+| H4a 工具注册表与恢复闭环（已完成） | `feat/harness-tool-registry-resume` | 在 harness 包内统一注册 `security_scan`、`audit_review`；`harness tools` 导出两者；审计调用参数记录 `use_ai`、`sast`；`harness resume` 依据配置重建审计注册表 | PR #110：单测覆盖两个工具契约、已完成审计恢复零 provider 调用、失败审计恢复保留 AI/SAST 选项；Go 测试 + smoke 10/10 | 已随 v0.1.0 升 MINOR |
+| H4b 运行列表与回放（已完成） | `feat/harness-list-replay` | `harness list` 只读列出运行（无效运行 `valid=false` + 错误）；`harness replay RUN_ID` 只读输出校验后的事件序列 | PR #111：空目录、倒序、损坏运行不阻断列表、回放校验序号/哈希、events 字节不变；smoke 10/10 | 已随 v0.1.0 升 MINOR |
+| H4c MCP 只读观察面（已完成） | `feat/mcp-harness-observation` | MCP 增加只读 `harness_list`、`harness_replay`，复用 H4b 逻辑与闭合 schema | PR #112：in-memory + 真实 stdio tools/list/call；只读注解；stdout 纯协议 JSON；MCP 工具 5 个 | 已随 v0.1.0 升 MINOR |
+| H4d 可复现基准脚本（暂缓） | `chore/go-product-benchmark` | 未实施：本轮没有可引用的性能结论需求，不生成未经验证的数字 | 若要启用：固定环境、重复次数、median/p95 计算透明；报告不声称模型准确率或成本 | 评测资产，不升版本 |
+| H4 release（已完成） | `release/v0.1.0` | 同步版本元数据、README、CHANGELOG、`docs/releases/v0.1.0.md`；annotated tag `R00F01SP00` 与 GitHub Release | 发布 PR 检查、tag 校验、6 平台构建、checksums 与 Release 资产复核 | MINOR：新增可观察、可恢复、可接入能力 |
 
 ## 4. 文件与产出管理
 

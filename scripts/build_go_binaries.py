@@ -51,8 +51,15 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def source_version() -> str:
+    return subprocess.check_output(
+        [sys.executable, str(ROOT / "scripts" / "check_go_release.py"), "version"],
+        cwd=ROOT, text=True,
+    ).strip()
+
+
 def main() -> int:
-    version = os.environ.get("HOS_LS_VERSION", "0.0.1").strip() or "0.0.1"
+    version = os.environ.get("HOS_LS_VERSION", "").strip() or source_version()
     commit = os.environ.get("HOS_LS_COMMIT", "").strip() or git_short_commit()
     go = find_go()
     if OUT.exists():
