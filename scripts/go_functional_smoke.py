@@ -153,6 +153,10 @@ def check_reports(binary: Path) -> str:
 def check_harness(binary: Path) -> str:
     with tempfile.TemporaryDirectory(prefix="hos-ls-harness-") as tmp:
         runs = Path(tmp) / "runs"
+        tools_result = run(binary, ["harness", "tools"])
+        require(tools_result.returncode == 0, f"harness tools failed: {tools_result.stderr}")
+        tool_names = {tool["name"] for tool in json.loads(tools_result.stdout)["tools"]}
+        require({"security_scan", "audit_review"} <= tool_names, f"missing built-in tools: {tool_names}")
         result = run(binary, ["scan", "--harness", "--harness-dir", str(runs), "--static-only", "--format", "json", str(FIXTURES)])
         require(result.returncode == 0, f"harness scan failed: {result.stderr}")
         directories = [p for p in runs.iterdir() if p.is_dir()]
@@ -167,7 +171,18 @@ def check_harness(binary: Path) -> str:
         resume = run(binary, ["harness", "resume", "--harness-dir", str(runs), run_id])
         require(resume.returncode == 0, f"resume failed: {resume.stderr}")
         require(events_path.read_bytes() == before, "completed resume changed events.jsonl")
-    return "run/inspect/completed resume idempotent"
+
+        previous = {p.name for p in directories}
+        audit = run(binary, ["audit", "--harness", "--harness-dir", str(runs), "--workflow", "unit-review", "--format", "json", str(FIXTURES)])
+        require(audit.returncode == 0, f"harness audit failed: {audit.stderr}")
+        new_directories = [p for p in runs.iterdir() if p.is_dir() and p.name not in previous]
+        require(len(new_directories) == 1, "expected one harness audit run")
+        audit_events = new_directories[0] / "events.jsonl"
+        audit_before = audit_events.read_bytes()
+        audit_resume = run(binary, ["harness", "resume", "--harness-dir", str(runs), new_directories[0].name])
+        require(audit_resume.returncode == 0, f"audit resume failed: {audit_resume.stderr}")
+        require(audit_events.read_bytes() == audit_before, "completed audit resume changed events.jsonl")
+    return "tools expose scan+audit; run/inspect/completed resume idempotent for both"
 
 
 def check_audit_static(binary: Path) -> str:

@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lxcxjxhx/hos-ls/internal/audit"
 	"github.com/lxcxjxhx/hos-ls/internal/config"
 	"github.com/lxcxjxhx/hos-ls/internal/domain"
 	"github.com/lxcxjxhx/hos-ls/internal/harness"
@@ -110,52 +109,21 @@ func (s *Server) handleAudit(ctx context.Context, _ *sdk.CallToolRequest, input 
 	if workflow == "diff-review" && baseline == "" {
 		return nil, RunOutput{}, fmt.Errorf("diff-review requires baseline")
 	}
-	var prov provider.Provider
-	if input.UseAI {
-		prov = provider.NewOpenAI(s.cfg.AI.BaseURL, s.cfg.AI.APIKey, s.cfg.AI.Model)
-	}
-	engine := audit.New(prov, s.cfg.Scan, s.cfg.Audit)
-	options := audit.Options{
-		Target: resolvedTarget, Workflow: workflow, BaselinePath: baseline,
-		Model: s.cfg.AI.Model, MaxTokens: s.cfg.AI.MaxTokens, Temperature: s.cfg.AI.Temperature,
-		SASTTools: input.SAST,
-	}
 	if s.cfg.AI.TimeoutSeconds > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, time.Duration(s.cfg.AI.TimeoutSeconds)*time.Second)
 		defer cancel()
 	}
-	reg := harness.NewRegistry()
-	err = reg.Register(harness.ToolSpec{
-		Name:        "audit_review",
-		Description: "Run unit-review or diff-review workflow.",
-		InputSchema: map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"target":   map[string]any{"type": "string"},
-				"workflow": map[string]any{"type": "string", "enum": []any{"unit-review", "diff-review"}},
-				"baseline": map[string]any{"type": "string"},
-			},
-			"required":             []any{"target", "workflow"},
-			"additionalProperties": false,
-		},
-		Handler: func(callCtx context.Context, args map[string]any) (any, error) {
-			target, _ := args["target"].(string)
-			workflowArg, _ := args["workflow"].(string)
-			baselineArg, _ := args["baseline"].(string)
-			return engine.Run(callCtx, audit.Options{
-				Target: target, Workflow: workflowArg, BaselinePath: baselineArg,
-				Model: options.Model, MaxTokens: options.MaxTokens, Temperature: options.Temperature,
-				SASTTools: options.SASTTools,
-			})
-		},
-	})
-	if err != nil {
-		return nil, RunOutput{}, err
+	prov := provider.NewOpenAI(s.cfg.AI.BaseURL, s.cfg.AI.APIKey, s.cfg.AI.Model)
+	reg := harness.NewBuiltinRegistry(s.cfg, prov)
+	toolArgs := map[string]any{
+		"target": resolvedTarget, "workflow": workflow, "use_ai": input.UseAI,
 	}
-	toolArgs := map[string]any{"target": resolvedTarget, "workflow": workflow}
 	if baseline != "" {
 		toolArgs["baseline"] = baseline
+	}
+	if len(input.SAST) > 0 {
+		toolArgs["sast"] = input.SAST
 	}
 	run, err := harness.NewRunner(s.dir, reg).RunTool(ctx, "audit_review", toolArgs)
 	if err != nil {

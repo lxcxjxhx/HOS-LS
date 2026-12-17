@@ -160,7 +160,9 @@ func ValidateArgs(schema map[string]any, args map[string]any) error {
 				return fmt.Errorf("argument %q must be object", key)
 			}
 		case "array":
-			if _, ok := value.([]any); !ok {
+			switch value.(type) {
+			case []any, []string:
+			default:
 				return fmt.Errorf("argument %q must be array", key)
 			}
 		}

@@ -279,39 +279,15 @@ func runAudit(args []string, stdout, stderr io.Writer) int {
 		if strings.TrimSpace(dir) == "" {
 			dir = cfg.Harness.Dir
 		}
-		reg := harness.NewRegistry()
-		err := reg.Register(harness.ToolSpec{
-			Name:        "audit_review",
-			Description: "Run unit-review or diff-review workflow with optional independent AI verification.",
-			InputSchema: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"target":   map[string]any{"type": "string"},
-					"workflow": map[string]any{"type": "string", "enum": []any{"unit-review", "diff-review"}},
-					"baseline": map[string]any{"type": "string"},
-				},
-				"required":             []any{"target", "workflow"},
-				"additionalProperties": false,
-			},
-			Handler: func(ctx context.Context, args map[string]any) (any, error) {
-				target, _ := args["target"].(string)
-				workflowArg, _ := args["workflow"].(string)
-				baselineArg, _ := args["baseline"].(string)
-				return engine.Run(ctx, audit.Options{
-					Target: target, Workflow: workflowArg, BaselinePath: baselineArg,
-					Model: opts.Model, MaxTokens: opts.MaxTokens, Temperature: opts.Temperature,
-					SASTTools: opts.SASTTools,
-				})
-			},
-		})
-		if err != nil {
-			fmt.Fprintf(stderr, "audit tool registration failed: %v\n", err)
-			return 1
+		runner := harness.NewRunner(dir, harness.NewBuiltinRegistry(cfg, prov))
+		toolArgs := map[string]any{
+			"target": opts.Target, "workflow": opts.Workflow, "use_ai": useAI,
 		}
-		runner := harness.NewRunner(dir, reg)
-		toolArgs := map[string]any{"target": opts.Target, "workflow": opts.Workflow}
 		if baselinePath != "" {
 			toolArgs["baseline"] = baselinePath
+		}
+		if len(opts.SASTTools) > 0 {
+			toolArgs["sast"] = opts.SASTTools
 		}
 		run, err := runner.RunTool(ctx, "audit_review", toolArgs)
 		if err != nil {
@@ -441,7 +417,7 @@ func runHarness(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "config invalid: %v\n", err)
 			return 1
 		}
-		tools := harness.NewScanRegistry(cfg.Scan, cfg.Harness.AllowedRoots).List()
+		tools := harness.NewBuiltinRegistry(cfg, nil).List()
 		encoded, _ := json.MarshalIndent(map[string]any{
 			"schema_version": harness.SchemaVersion,
 			"tools":          tools,
@@ -483,8 +459,8 @@ func runHarnessRun(command string, args []string, stdout, stderr io.Writer) int 
 	if strings.TrimSpace(harnessDir) != "" {
 		dir = harnessDir
 	}
-	registry := harness.NewScanRegistry(cfg.Scan, cfg.Harness.AllowedRoots)
-	runner := harness.NewRunner(dir, registry)
+	prov := provider.NewOpenAI(cfg.AI.BaseURL, cfg.AI.APIKey, cfg.AI.Model)
+	runner := harness.NewRunner(dir, harness.NewBuiltinRegistry(cfg, prov))
 	if command == "inspect" {
 		snapshot, err := runner.Inspect(runID)
 		if err != nil {
