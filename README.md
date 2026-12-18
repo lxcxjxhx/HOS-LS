@@ -4,8 +4,8 @@
 
 ## Go Harness-first AI 代码审计工具
 
-<img src="https://img.shields.io/badge/Version-v0.1.0-blue?style=for-the-badge" />
-<img src="https://img.shields.io/badge/Release-R00F01SP00-blue?style=for-the-badge" />
+<img src="https://img.shields.io/badge/Version-v0.2.0-blue?style=for-the-badge" />
+<img src="https://img.shields.io/badge/Release-R00F02SP00-blue?style=for-the-badge" />
 <img src="https://img.shields.io/badge/Language-Go%201.23-green?style=for-the-badge" />
 <img src="https://img.shields.io/badge/Type-Harness%20%7C%20SAST%20%7C%20AI-purple?style=for-the-badge" />
 <img src="https://img.shields.io/badge/Platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey?style=for-the-badge" />
@@ -14,8 +14,9 @@
 
 </div>
 
-> **R00F01SP00 / v0.1.0**：在 v0.0.1 Go Harness-first 基础上补齐统一工具注册表、审计恢复
-> 闭环、只读运行列表/回放与 MCP 只读观察工具。旧 Python `0.3.16` 产品冻结在
+> **R00F02SP00 / v0.2.0**：新增只读 `harness report`，可从已校验的 completed 运行结果重新
+> 输出 JSON/SARIF/Markdown 报告，不重新扫描、不调用 provider。v0.1.0 已交付统一工具注册表、
+> 审计恢复、只读运行列表/回放与 MCP 只读观察工具。旧 Python `0.3.16` 产品冻结在
 > `legacy/python-0.3.x` 分支，历史 tag/release 保持不可变；它们不再是 `main` 的构建入口。
 > 原目标、调研、架构与迁移记录见 [rewrite-plan.md](docs/rewrite-plan.md)、
 > [rewrite-research.md](docs/rewrite-research.md)、[parity-matrix.md](docs/parity-matrix.md)
@@ -131,12 +132,12 @@ report:
 - [scripts/build_go_binaries.py](scripts/build_go_binaries.py)：跨平台候选构建与 checksums。
 - [scripts/check_go_release.py](scripts/check_go_release.py)：版本/tag/README/Dockerfile/
   发布说明/CHANGELOG 一致性与边界表述守卫。
-- 本次发布的验证边界与运行说明见 [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md)。
+- 本次发布的验证边界与运行说明见 [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md)。
 
 ## 指标、成本与限制（如实说明）
 
 - 历史 Python `0.3.16` 的小样本 50 对 RepoPairBench 记录（确认率 42%、patched 误报 28%、
-  Pair-Correct 26%）与成本约 1/5 的单次账单记录，是 legacy 项目自测记录；**Go `0.1.0` 尚未
+  Pair-Correct 26%）与成本约 1/5 的单次账单记录，是 legacy 项目自测记录；**Go `0.2.0` 尚未
   做同口径复测，不代表、也不构成新的效果或成本承诺**。未补齐原始逐样本证据前不得作为销售承诺。
 - v1 静态规则是有限规则集，不是全语言语义分析；外部 SAST 的真实二进制/数据库由运行环境
   提供，缺失时明确 `not_run`。
@@ -148,8 +149,8 @@ report:
 
 ## 发布与贡献
 
-- 当前版本：`0.1.0`，Release code：`R00F01SP00`（[v0.1.0 发布说明](docs/releases/v0.1.0.md)；历史
-  [v0.0.1](docs/releases/v0.0.1.md) 保持不变）。
+- 当前版本：`0.2.0`，Release code：`R00F02SP00`（[v0.2.0 发布说明](docs/releases/v0.2.0.md)；历史
+  [v0.1.0](docs/releases/v0.1.0.md) 与 [v0.0.1](docs/releases/v0.0.1.md) 保持不变）。
 - 流程见 [docs/release-policy.md](docs/release-policy.md)；提交使用 Conventional Commits + DCO
   `Signed-off-by`，每个节点独立 PR，通过 squash 合并并删除分支。
 - 许可证：GNU Affero General Public License v3.0（见 [LICENSE](LICENSE)）。
