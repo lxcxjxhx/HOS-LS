@@ -6,9 +6,16 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
 ### Added
 
 - MCP 新增只读 `harness_result` 工具：复用 `Runner.Result` 的 run id/manifest/事件/结果 hash 校验，直接返回 completed 运行的已验证 `ScanResult`，不重新执行扫描或调用 provider；MCP 工具总数 6。
+
+### Changed
+
+- MCP 只读工具面扩展为 `harness_inspect` / `harness_list` / `harness_replay` / `harness_result`；既有执行工具名称、参数与输出保持不变。
+- 默认 `scan` / `audit` 入口、Harness 工件 schema 保持不变；无新增写操作、恢复/删除或任意命令执行面。
 
 ## [0.2.0] - 2026-12-18
 
