@@ -328,6 +328,25 @@ func TestHarnessScanInspectResume(t *testing.T) {
 	if string(before) != string(after) {
 		t.Fatal("completed resume must not modify events")
 	}
+	code, out, errOut = invoke("harness", "report", "--harness-dir", runsDir, "--format", "markdown", runID)
+	if code != 0 || !strings.Contains(out, "HOS-LS Scan Report") || !strings.Contains(out, "app.py:1") {
+		t.Fatalf("harness report failed: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = invoke("harness", "report", "--harness-dir", runsDir, "--format", "json", runID)
+	if code != 0 {
+		t.Fatalf("harness json report failed: code=%d err=%q", code, errOut)
+	}
+	var reported domain.ScanResult
+	if err := json.Unmarshal([]byte(out), &reported); err != nil || len(reported.Findings) != 1 {
+		t.Fatalf("unexpected harness report: %v %+v", err, reported)
+	}
+	afterReport, err := os.ReadFile(eventsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != string(afterReport) {
+		t.Fatal("harness report must not modify events")
+	}
 	code, _, errOut = invoke("harness", "inspect", "--harness-dir", runsDir, "no-such-run")
 	if code != 1 || !strings.Contains(errOut, "harness inspect failed") {
 		t.Fatalf("missing run should fail: code=%d err=%q", code, errOut)

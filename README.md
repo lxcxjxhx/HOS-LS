@@ -48,6 +48,7 @@ go build -o hos-ls ./cmd/hos-ls
 ./hos-ls harness list --harness-dir .hos-ls/runs
 ./hos-ls harness inspect --harness-dir .hos-ls/runs <run-id>
 ./hos-ls harness replay --harness-dir .hos-ls/runs <run-id>
+./hos-ls harness report --harness-dir .hos-ls/runs --format markdown <run-id>
 ./hos-ls harness resume --harness-dir .hos-ls/runs <run-id>
 
 # 外部 SAST（由运行环境提供二进制；缺失明确记录为 not_run）
@@ -75,8 +76,9 @@ Linux/macOS/Windows × amd64/arm64 并生成 `checksums.txt`。
 - **Baseline / diff-review**：基于文件内容与 finding 指纹过滤未变化旧问题；当前
   `diff-review` 是 baseline 过滤，不解析 git unified diff。
 - **Harness-first**：仅追加 `events.jsonl`、`manifest.json`、`result.json`、sha256 工件哈希；
-  只读 `list`（逐运行校验，损坏运行标 `valid=false`）、`inspect`、`replay`，completed 幂等
-  `resume`、failed 重试、工具注册与 allowed roots 白名单。
+  只读 `list`（逐运行校验，损坏运行标 `valid=false`）、`inspect`、`replay`，并可从已校验的
+  存储结果重出 JSON/SARIF/Markdown 报告的 `report`；completed 幂等 `resume`、failed 重试、
+  工具注册与 allowed roots 白名单。
   `harness tools` 导出 `security_scan` / `audit_review` 契约；审计运行记录 `use_ai`、`sast`
   参数，`harness resume` 按配置重建注册表，completed 审计恢复不调用 provider。
 - **MCP stdio**：使用官方 Go SDK `github.com/modelcontextprotocol/go-sdk v1.3.1`，暴露

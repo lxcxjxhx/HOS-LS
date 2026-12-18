@@ -68,11 +68,40 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  version             print version, commit and release code")
 	fmt.Fprintln(w, "  scan                scan a target with deterministic static rules (optional --harness)")
 	fmt.Fprintln(w, "  audit               run unit-review/diff-review workflow (optional --ai verification)")
-	fmt.Fprintln(w, "  harness             inspect/replay/resume harness artifacts")
+	fmt.Fprintln(w, "  harness             list/inspect/replay/report/resume harness artifacts")
 	fmt.Fprintln(w, "  mcp serve           run the MCP stdio server")
 	fmt.Fprintln(w, "  skills list         list built-in declarative audit skills")
 	fmt.Fprintln(w, "  config validate     validate strict YAML configuration")
 	fmt.Fprintln(w, "  help                show this help")
+}
+
+func resolveReportFormat(flagValue, output, fallback string) (string, error) {
+	choice := flagValue
+	if choice == "" && output != "" {
+		switch strings.ToLower(filepath.Ext(output)) {
+		case ".sarif":
+			choice = "sarif"
+		case ".md", ".markdown":
+			choice = "markdown"
+		case ".json":
+			choice = "json"
+		}
+	}
+	if choice == "" {
+		choice = fallback
+	}
+	return report.NormalizeFormat(choice)
+}
+
+func writeReport(stdout io.Writer, output string, data []byte) error {
+	if output != "" {
+		return os.WriteFile(output, data, 0o644)
+	}
+	_, err := stdout.Write(data)
+	if err == nil && len(data) > 0 && data[len(data)-1] != '\n' {
+		_, err = fmt.Fprintln(stdout)
+	}
+	return err
 }
 
 func runScan(args []string, stdout, stderr io.Writer) int {
@@ -114,21 +143,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		cfg.Scan.StaticOnly = true
 	}
 	// P2 only has the deterministic static layer; P3 adds cascade/AI tools.
-	formatChoice := *format
-	if formatChoice == "" && *output != "" {
-		switch strings.ToLower(filepath.Ext(*output)) {
-		case ".sarif":
-			formatChoice = "sarif"
-		case ".md", ".markdown":
-			formatChoice = "markdown"
-		case ".json":
-			formatChoice = "json"
-		}
-	}
-	if formatChoice == "" {
-		formatChoice = cfg.Report.Format
-	}
-	normalizedFormat, err := report.NormalizeFormat(formatChoice)
+	normalizedFormat, err := resolveReportFormat(*format, *output, cfg.Report.Format)
 	if err != nil {
 		fmt.Fprintf(stderr, "%v\n", err)
 		return 1
@@ -160,14 +175,7 @@ func runScan(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "report failed: %v\n", err)
 		return 1
 	}
-	if *output == "" {
-		_, _ = stdout.Write(data)
-		if len(data) > 0 && data[len(data)-1] != '\n' {
-			fmt.Fprintln(stdout)
-		}
-		return 0
-	}
-	if err := os.WriteFile(*output, data, 0o644); err != nil {
+	if err := writeReport(stdout, *output, data); err != nil {
 		fmt.Fprintf(stderr, "write report: %v\n", err)
 		return 1
 	}
@@ -222,21 +230,7 @@ func runAudit(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "diff-review requires --baseline")
 		return 1
 	}
-	formatChoice := format
-	if formatChoice == "" && output != "" {
-		switch strings.ToLower(filepath.Ext(output)) {
-		case ".sarif":
-			formatChoice = "sarif"
-		case ".md", ".markdown":
-			formatChoice = "markdown"
-		case ".json":
-			formatChoice = "json"
-		}
-	}
-	if formatChoice == "" {
-		formatChoice = cfg.Report.Format
-	}
-	normalizedFormat, err := report.NormalizeFormat(formatChoice)
+	normalizedFormat, err := resolveReportFormat(format, output, cfg.Report.Format)
 	if err != nil {
 		fmt.Fprintf(stderr, "%v\n", err)
 		return 1
@@ -319,14 +313,7 @@ func runAudit(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "report failed: %v\n", err)
 		return 1
 	}
-	if output == "" {
-		_, _ = stdout.Write(data)
-		if len(data) > 0 && data[len(data)-1] != '\n' {
-			fmt.Fprintln(stdout)
-		}
-		return 0
-	}
-	if err := os.WriteFile(output, data, 0o644); err != nil {
+	if err := writeReport(stdout, output, data); err != nil {
 		fmt.Fprintf(stderr, "write report: %v\n", err)
 		return 1
 	}
@@ -396,7 +383,7 @@ func runSkills(args []string, stdout, stderr io.Writer) int {
 func runHarness(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
 		fmt.Fprintln(stdout, "Usage: hos-ls harness <command> [options]")
-		fmt.Fprintln(stdout, "Commands: tools, list, inspect RUN_ID, replay RUN_ID, resume RUN_ID")
+		fmt.Fprintln(stdout, "Commands: tools, list, inspect RUN_ID, replay RUN_ID, report RUN_ID, resume RUN_ID")
 		return 0
 	}
 	switch args[0] {
@@ -426,7 +413,7 @@ func runHarness(args []string, stdout, stderr io.Writer) int {
 		return 0
 	case "list":
 		return runHarnessList(args[1:], stdout, stderr)
-	case "inspect", "replay", "resume":
+	case "inspect", "replay", "report", "resume":
 		return runHarnessRun(args[0], args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown harness command %q\n", args[0])
@@ -476,10 +463,12 @@ func runHarnessList(args []string, stdout, stderr io.Writer) int {
 func runHarnessRun(command string, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("harness "+command, flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	var configPath, harnessDir string
+	var configPath, harnessDir, format, output string
 	fs.StringVar(&configPath, "config", "", "path to strict hos-ls.yaml")
 	fs.StringVar(&configPath, "c", "", "path to strict hos-ls.yaml")
 	fs.StringVar(&harnessDir, "harness-dir", "", "harness runs directory (default: config harness.dir)")
+	fs.StringVar(&format, "format", "", "report format for report: json, sarif or markdown")
+	fs.StringVar(&output, "output", "", "write report to PATH for report")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -520,6 +509,28 @@ func runHarnessRun(command string, args []string, stdout, stderr io.Writer) int 
 		}
 		encoded, _ := json.MarshalIndent(replay, "", "  ")
 		fmt.Fprintln(stdout, string(encoded))
+		return 0
+	}
+	if command == "report" {
+		result, err := runner.Result(runID)
+		if err != nil {
+			fmt.Fprintf(stderr, "harness report failed: %v\n", err)
+			return 1
+		}
+		normalizedFormat, err := resolveReportFormat(format, output, cfg.Report.Format)
+		if err != nil {
+			fmt.Fprintf(stderr, "%v\n", err)
+			return 1
+		}
+		data, err := report.Generate(result, normalizedFormat)
+		if err != nil {
+			fmt.Fprintf(stderr, "report failed: %v\n", err)
+			return 1
+		}
+		if err := writeReport(stdout, output, data); err != nil {
+			fmt.Fprintf(stderr, "write report: %v\n", err)
+			return 1
+		}
 		return 0
 	}
 	run, err := runner.Resume(context.Background(), runID)

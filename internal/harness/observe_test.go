@@ -55,6 +55,13 @@ func TestListOrdersRunsAndMarksCorruptRun(t *testing.T) {
 	if _, err := reader.Replay("../outside"); err == nil {
 		t.Fatal("replay accepted invalid run id")
 	}
+	result, err := reader.Result(first.RunID)
+	if err != nil {
+		t.Fatalf("result: %v", err)
+	}
+	if result.Status != "completed" || len(result.Findings) != 1 {
+		t.Fatalf("unexpected stored result: %+v", result)
+	}
 
 	f, err := os.OpenFile(filepath.Join(second.ArtifactDir, "events.jsonl"), os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
@@ -85,6 +92,34 @@ func TestListOrdersRunsAndMarksCorruptRun(t *testing.T) {
 	}
 	if _, err := reader.Replay(second.RunID); err == nil {
 		t.Fatal("replay of corrupt run should fail")
+	}
+}
+
+func TestResultRejectsFailedRun(t *testing.T) {
+	target := writeTarget(t, "x = 1\n")
+	dir := filepath.Join(t.TempDir(), "runs")
+	reg := NewRegistry()
+	if err := reg.Register(ToolSpec{
+		Name:        "security_scan",
+		Description: "always fails",
+		InputSchema: map[string]any{
+			"type":                 "object",
+			"properties":           map[string]any{"target": map[string]any{"type": "string"}},
+			"required":             []any{"target"},
+			"additionalProperties": false,
+		},
+		Handler: func(context.Context, map[string]any) (any, error) {
+			return nil, os.ErrPermission
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	run, err := NewRunner(dir, reg).RunScan(context.Background(), target)
+	if err == nil {
+		t.Fatal("run should fail")
+	}
+	if _, err := NewRunner(dir, nil).Result(run.RunID); err == nil || !strings.Contains(err.Error(), "status is failed") {
+		t.Fatalf("failed run result should be rejected, got %v", err)
 	}
 }
 
