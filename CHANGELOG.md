@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- 新增只读 `harness report RUN_ID`：校验并读取已存储的 completed 运行结果，重新输出 JSON/SARIF/Markdown 报告（支持 `--format`、`--output`），不重新扫描、不调用 provider、不改写工件；失败或损坏运行返回显式错误。
+
 ## [0.1.0] - 2026-12-17
 
 ### Added

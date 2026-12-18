@@ -181,6 +181,10 @@ def check_harness(binary: Path) -> str:
         resume = run(binary, ["harness", "resume", "--harness-dir", str(runs), run_id])
         require(resume.returncode == 0, f"resume failed: {resume.stderr}")
         require(events_path.read_bytes() == before, "completed resume changed events.jsonl")
+        reported = run(binary, ["harness", "report", "--harness-dir", str(runs), "--format", "markdown", run_id])
+        require(reported.returncode == 0 and "HOS-LS Scan Report" in reported.stdout,
+                f"harness report failed: {reported.stderr}")
+        require(events_path.read_bytes() == before, "harness report changed events.jsonl")
 
         previous = {p.name for p in directories}
         audit = run(binary, ["audit", "--harness", "--harness-dir", str(runs), "--workflow", "unit-review", "--format", "json", str(FIXTURES)])
@@ -204,7 +208,7 @@ def check_harness(binary: Path) -> str:
         require(replay_data["events"][0]["type"] == "run.started" and replay_data["events"][-1]["type"] == "run.completed",
                 "unexpected replayed events")
         require(events_path.read_bytes() == before, "replay changed events.jsonl")
-    return "tools/list/replay; scan+audit run/inspect/completed resume idempotent"
+    return "tools/list/replay/report; scan+audit inspect/completed resume idempotent"
 
 
 def check_audit_static(binary: Path) -> str:

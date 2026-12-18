@@ -1,10 +1,13 @@
 package harness
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
+
+	"github.com/lxcxjxhx/hos-ls/internal/domain"
 )
 
 type RunSummary struct {
@@ -92,23 +95,55 @@ func fillSummary(summary *RunSummary, manifest Manifest, eventsCount, attempt in
 // Replay verifies a stored run and returns its events without modifying files
 // or executing any tool.
 func (r *Runner) Replay(runID string) (Replay, error) {
-	if err := validateRunID(runID); err != nil {
+	_, manifest, events, err := r.loadVerified(runID)
+	if err != nil {
 		return Replay{}, err
+	}
+	return Replay{SchemaVersion: SchemaVersion, RunID: runID, Status: manifest.Status, Events: events}, nil
+}
+
+// Result verifies a stored completed run and returns its saved scan result
+// without executing any tool.
+func (r *Runner) Result(runID string) (domain.ScanResult, error) {
+	dir, manifest, _, err := r.loadVerified(runID)
+	if err != nil {
+		return domain.ScanResult{}, err
+	}
+	if manifest.Status != "completed" {
+		return domain.ScanResult{}, fmt.Errorf("run %s status is %s; no completed result", runID, manifest.Status)
+	}
+	if manifest.ArtifactHashes["result.json"] == "" {
+		return domain.ScanResult{}, fmt.Errorf("run %s missing result.json hash", runID)
+	}
+	data, err := os.ReadFile(artifactPath(dir, manifest, "result", "result.json"))
+	if err != nil {
+		return domain.ScanResult{}, fmt.Errorf("read stored result: %w", err)
+	}
+	var result domain.ScanResult
+	if err := json.Unmarshal(data, &result); err != nil {
+		return domain.ScanResult{}, fmt.Errorf("parse stored result: %w", err)
+	}
+	return result, nil
+}
+
+func (r *Runner) loadVerified(runID string) (string, Manifest, []Event, error) {
+	if err := validateRunID(runID); err != nil {
+		return "", Manifest{}, nil, err
 	}
 	dir := r.runDir(runID)
 	manifest, err := readManifest(filepath.Join(dir, "manifest.json"))
 	if err != nil {
-		return Replay{}, err
+		return "", Manifest{}, nil, err
 	}
 	if manifest.RunID != runID {
-		return Replay{}, fmt.Errorf("manifest run_id %q does not match %q", manifest.RunID, runID)
+		return "", Manifest{}, nil, fmt.Errorf("manifest run_id %q does not match %q", manifest.RunID, runID)
 	}
 	events, err := readEvents(artifactPath(dir, manifest, "events", "events.jsonl"))
 	if err != nil {
-		return Replay{}, err
+		return "", Manifest{}, nil, err
 	}
 	if err := verifyHashes(dir, manifest); err != nil {
-		return Replay{}, err
+		return "", Manifest{}, nil, err
 	}
-	return Replay{SchemaVersion: SchemaVersion, RunID: runID, Status: manifest.Status, Events: events}, nil
+	return dir, manifest, events, nil
 }

@@ -72,3 +72,17 @@ Harness 继续是可选、可审计的执行外壳，新增能力只补齐“运
 - 不实现 fork/compaction、SQLite 投影或保留期自动删除；先完成只读查询与损坏显式化，
   有真实使用证据后再评估；
 - 不声称与 DSH 功能等价、性能相同或成本更低。
+
+## 7. H5 后续：存储结果投影与运行治理
+
+> 更新：2026-12-18。约束：节点合并后必须发布可用二进制并更新本机安装态；
+> 不发布只能看代码、不能运行的功能。
+
+| 节点 | 交付 | 验收门禁 | Release 处理 |
+| --- | --- | --- | --- |
+| H5a 存储结果重出报告（已实现，待 v0.2.0 发布） | `Runner.Result` 校验 completed 运行的 hash；CLI `harness report RUN_ID --format --output` 只读重出 JSON/SARIF/Markdown，不重新扫描/不调用 provider | 单测：存储结果读取、failed 运行拒绝、哈希篡改拒绝；CLI/smoke 报告命令前后 events 字节不变 | MINOR `v0.2.0` / `R00F02SP00`，发布后安装并跑安装态 smoke |
+| H5b MCP 结果投影（计划） | 只读 `harness_result` 让 MCP 客户端直接取得已校验存储结果，不重新执行扫描 | in-memory + 真实 stdio；闭合 schema、只读注解、损坏运行工具错误 | 随下一功能节点 MINOR 发布 |
+| H5c 安全清理（计划） | `harness prune` 默认 dry-run，显式 apply 才删除；仅处理校验过的终态运行，拒绝符号链接/越界路径 | 单测覆盖 keep/age、dry-run 不删、损坏运行不删、apply 只删目标；CLI smoke | 有真实清理需求后实施并 MINOR 发布 |
+
+H5a 的实现文件：`internal/harness/observe.go`、`cmd/hos-ls/main.go`、对应测试与功能 smoke；
+计划与发布说明同步记录为对应版本的事实，不预填性能/准确率数字。

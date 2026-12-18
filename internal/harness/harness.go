@@ -356,22 +356,8 @@ func lastToolCall(events []Event) (string, map[string]any, int) {
 }
 
 func (r *Runner) Inspect(runID string) (Snapshot, error) {
-	if err := validateRunID(runID); err != nil {
-		return Snapshot{}, err
-	}
-	dir := r.runDir(runID)
-	manifest, err := readManifest(filepath.Join(dir, "manifest.json"))
+	dir, manifest, events, err := r.loadVerified(runID)
 	if err != nil {
-		return Snapshot{}, err
-	}
-	if manifest.RunID != runID {
-		return Snapshot{}, fmt.Errorf("manifest run_id %q does not match %q", manifest.RunID, runID)
-	}
-	events, err := readEvents(artifactPath(dir, manifest, "events", "events.jsonl"))
-	if err != nil {
-		return Snapshot{}, err
-	}
-	if err := verifyHashes(dir, manifest); err != nil {
 		return Snapshot{}, err
 	}
 	return Snapshot{
