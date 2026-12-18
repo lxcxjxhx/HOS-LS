@@ -347,8 +347,8 @@ def check_mcp_stdio(binary: Path) -> str:
             mcp_call(process, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
             tools = mcp_response(process, 2)["result"]["tools"]
             names = {tool["name"] for tool in tools}
-            require({"security_scan", "audit_review", "harness_inspect", "harness_list", "harness_replay"} <= names,
-                    f"missing MCP tools: {names}")
+            require({"security_scan", "audit_review", "harness_inspect", "harness_list", "harness_replay",
+                     "harness_result"} <= names, f"missing MCP tools: {names}")
             for tool in tools:
                 require(tool["inputSchema"].get("additionalProperties") is False, f"open schema: {tool['name']}")
             mcp_call(process, {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
@@ -373,6 +373,12 @@ def check_mcp_stdio(binary: Path) -> str:
             replayed = json.loads(replay_message["result"]["content"][0]["text"])
             require(replayed["events"][0]["type"] == "run.started" and replayed["events"][-1]["type"] == "run.completed",
                     "unexpected MCP replay")
+            mcp_call(process, {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {
+                "name": "harness_result", "arguments": {"run_id": scan["run_id"]}}})
+            result_message = mcp_response(process, 7)
+            stored = json.loads(result_message["result"]["content"][0]["text"])
+            require(stored["status"] == "completed" and len(stored["findings"]) == 8,
+                    "unexpected MCP stored result")
             process.stdin.close()
             process.wait(timeout=10)
             stderr_output = process.stderr.read()
@@ -381,7 +387,7 @@ def check_mcp_stdio(binary: Path) -> str:
         finally:
             if process.poll() is None:
                 process.kill()
-    return "stdio JSON-RPC initialize/tools-list/scan/inspect/list/replay; stdout pure JSON"
+    return "stdio JSON-RPC initialize/tools-list/scan/inspect/list/replay/result; stdout pure JSON"
 
 
 CHECKS = [

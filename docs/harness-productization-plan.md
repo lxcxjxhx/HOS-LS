@@ -1,7 +1,8 @@
 # H4 产品化计划：在现有模式之上补 Harness 闭环
 
 > 状态：H4a/H4b/H4c 已完成并随 `v0.1.0` / `R00F01SP00` 发布；H5a 已完成并随 `v0.2.0` /
-> `R00F02SP00` 发布；H4d 暂缓（未实施）；H5b/H5c 为计划。更新：2026-12-18。
+> `R00F02SP00` 发布；H5b 已实现，待 `v0.3.0` 发布；H4d 暂缓（未实施）；H5c 为计划。
+> 更新：2026-12-18。
 > 基线：Go `v0.0.1` / `R00F00SP01`，`main` `f6e56fdf`。
 > 节点完成前不把计划写成已交付能力，也不预填基准数字。
 
@@ -82,7 +83,7 @@ Harness 继续是可选、可审计的执行外壳，新增能力只补齐“运
 | 节点 | 交付 | 验收门禁 | Release 处理 |
 | --- | --- | --- | --- |
 | H5a 存储结果重出报告（已完成） | `Runner.Result` 校验 completed 运行的 hash；CLI `harness report RUN_ID --format --output` 只读重出 JSON/SARIF/Markdown，不重新扫描/不调用 provider | PR #114：单测覆盖存储结果读取与 failed 运行拒绝；CLI/smoke 报告命令前后 events 字节不变 | 已随 `v0.2.0` / `R00F02SP00` 发布，并安装运行安装态 smoke |
-| H5b MCP 结果投影（计划） | 只读 `harness_result` 让 MCP 客户端直接取得已校验存储结果，不重新执行扫描 | in-memory + 真实 stdio；闭合 schema、只读注解、损坏运行工具错误 | 随下一功能节点 MINOR 发布 |
+| H5b MCP 结果投影（已实现，待 v0.3.0 发布） | 只读 `harness_result` 让 MCP 客户端直接取得已校验存储结果，不重新执行扫描 | 单测：in-memory tools/list/call、只读注解、闭合 schema、越界 run_id 拒绝；真实 stdio smoke 返回 8 findings | MINOR `v0.3.0` / `R00F03SP00`，发布后安装并跑安装态 smoke |
 | H5c 安全清理（计划） | `harness prune` 默认 dry-run，显式 apply 才删除；仅处理校验过的终态运行，拒绝符号链接/越界路径 | 单测覆盖 keep/age、dry-run 不删、损坏运行不删、apply 只删目标；CLI smoke | 有真实清理需求后实施并 MINOR 发布 |
 
 H5a 的实现文件：`internal/harness/observe.go`、`cmd/hos-ls/main.go`、对应测试与功能 smoke；
