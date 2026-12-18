@@ -84,7 +84,7 @@ Linux/macOS/Windows × amd64/arm64 并生成 `checksums.txt`。
   参数，`harness resume` 按配置重建注册表，completed 审计恢复不调用 provider。
 - **MCP stdio**：使用官方 Go SDK `github.com/modelcontextprotocol/go-sdk v1.3.1`，暴露
   `security_scan`、`audit_review` 与只读 `harness_inspect` / `harness_list` /
-  `harness_replay`；闭合参数 schema、路径白名单、stdout 仅协议 JSON。
+  `harness_replay` / `harness_result`；闭合参数 schema、路径白名单、stdout 仅协议 JSON。
 - **Skill 包**：内置 `security-audit` 声明式 `SKILL.md` + `schema.json`；Skill 只作为受控
   文档/契约加载，不执行 skill 携带的脚本。
 

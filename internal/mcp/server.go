@@ -86,6 +86,11 @@ func NewServer(cfg config.Config, dir string) *sdk.Server {
 		Description: "Return the verified event stream of a harness run without executing tools.",
 		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: boolPtr(false)},
 	}, s.handleReplay)
+	sdk.AddTool(server, &sdk.Tool{
+		Name:        "harness_result",
+		Description: "Return the verified result of a completed harness run without executing tools.",
+		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true, IdempotentHint: true, OpenWorldHint: boolPtr(false)},
+	}, s.handleResult)
 	return server
 }
 
@@ -175,4 +180,12 @@ func (s *Server) handleReplay(_ context.Context, _ *sdk.CallToolRequest, input R
 		return nil, harness.Replay{}, err
 	}
 	return nil, replay, nil
+}
+
+func (s *Server) handleResult(_ context.Context, _ *sdk.CallToolRequest, input InspectInput) (*sdk.CallToolResult, domain.ScanResult, error) {
+	result, err := harness.NewRunner(s.dir, nil).Result(input.RunID)
+	if err != nil {
+		return nil, domain.ScanResult{}, err
+	}
+	return nil, result, nil
 }

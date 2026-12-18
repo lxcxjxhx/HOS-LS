@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- MCP 新增只读 `harness_result` 工具：复用 `Runner.Result` 的 run id/manifest/事件/结果 hash 校验，直接返回 completed 运行的已验证 `ScanResult`，不重新执行扫描或调用 provider；MCP 工具总数 6。
+
 ## [0.2.0] - 2026-12-18
 
 ### Added

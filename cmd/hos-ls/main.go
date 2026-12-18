@@ -323,7 +323,7 @@ func runAudit(args []string, stdout, stderr io.Writer) int {
 func runMCP(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
 		fmt.Fprintln(stdout, "Usage: hos-ls mcp serve [--config PATH] [--harness-dir DIR]")
-		fmt.Fprintln(stdout, "Runs a stdio MCP server exposing security_scan, audit_review and read-only harness_inspect.")
+		fmt.Fprintln(stdout, "Runs a stdio MCP server exposing security_scan, audit_review and read-only harness inspection tools.")
 		return 0
 	}
 	if args[0] != "serve" {
