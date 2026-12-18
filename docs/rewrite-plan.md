@@ -2,7 +2,7 @@
 
 > 更新：2026-12-18。状态：P0–P6 全部实现；`main` 已切换为 Go 产品（`v0.0.1`）；`R00F00SP01` annotated tag 与 GitHub Release 已发布（6 平台二进制、checksums、演示视频与 poster）；`legacy/python-0.3.x` 冻结于 Python `0.3.16`。
 > 节点标识：`R00F00SP01`。原 Python 版本 `0.3.16 / R00F03SP16` 保留为 legacy 基线；本文件不改变既有指标与成本口径。
-> 后续 H4（工具闭环、只读运行观察与 MCP 只读接入）已随 `v0.1.0` / `R00F01SP00` 发布；H5a（存储结果重出报告）已随 `v0.2.0` / `R00F02SP00` 发布。记录见 [harness-productization-plan.md](harness-productization-plan.md)。
+> 后续 H4（工具闭环、只读运行观察与 MCP 只读接入）已随 `v0.1.0` / `R00F01SP00` 发布；H5a（存储结果重出报告）已随 `v0.2.0` / `R00F02SP00` 发布；H5b（MCP 只读 `harness_result`）已随 `v0.3.0` / `R00F03SP00` 发布。记录见 [harness-productization-plan.md](harness-productization-plan.md)。
 
 ## 1. 重写目标
 

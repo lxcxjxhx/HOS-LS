@@ -3,9 +3,9 @@ package version
 
 var (
 	// Version is overridden at release build time via -ldflags.
-	Version = "0.2.0"
+	Version = "0.3.0"
 	// Commit is overridden at release build time via -ldflags.
 	Commit = "dev"
 	// ReleaseCode is the release identifier for Version.
-	ReleaseCode = "R00F02SP00"
+	ReleaseCode = "R00F03SP00"
 )
